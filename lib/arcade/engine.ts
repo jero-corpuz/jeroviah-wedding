@@ -21,7 +21,7 @@ import {
   renderCityShops,
   renderStadium,
   renderChurchHill,
-  renderTeachersCampHill,
+  renderCityHubRooftop,
   renderPortraitsAndDioramas,
   invalidateStaticLayers
 } from './dioramas';
@@ -287,18 +287,21 @@ let edgeHintTimer = null;
                 }
             }
 
-            // Hill stages: climb the stairs while the stage is in view, slide back down when away
-            const climb = (progress, stage, rate) => {
+            // Church stairs & venue elevator: play the scene while the stage is in view, rewind when away
+            const climb = (progress, stage, rate, footsteps: (p: number) => boolean = () => true) => {
                 if (Math.abs(gameState.worldProgress - stage) < 0.38) {
                     if (progress < 1) {
                         progress = Math.min(1, progress + rate * gameState.dtf);
-                        if (now - lastClimbStepMs > 180) { playSfx('step'); lastClimbStepMs = now; }
+                        if (footsteps(progress) && now - lastClimbStepMs > 180) { playSfx('step'); lastClimbStepMs = now; }
                     }
                     return progress;
                 }
                 return Math.max(0, progress - 0.04 * gameState.dtf);
             };
-            gameState.campClimbProgress = climb(gameState.campClimbProgress, 5, 0.014);
+            // City Hub: footsteps only while walking into / out of the elevator, a ding on reaching the rooftop
+            const prevRide = gameState.campClimbProgress;
+            gameState.campClimbProgress = climb(prevRide, 5, 0.004, p => p < 0.25 || p > 0.87);
+            if (prevRide < 0.8 && gameState.campClimbProgress >= 0.8) playSfx('coin');
             gameState.churchClimbProgress = climb(gameState.churchClimbProgress, 4, 0.013);
         }
 
@@ -328,8 +331,8 @@ let edgeHintTimer = null;
                 }
             });
 
-            // 2. Jero, Viah & the 3 dogs (hidden while they climb the hill-stage stairs)
-            // Hidden while they're inside a stage diorama (fitting room, stadium field, church or venue stairs)
+            // 2. Jero, Viah & the 3 dogs (hidden while they play out a stage diorama)
+            // Hidden while they're inside a stage diorama (fitting room, stadium field, church stairs or venue elevator)
             const onHillStairs = (Math.abs(gameState.worldProgress - 5) < 0.36 && gameState.campClimbProgress > 0.04) ||
                                  (Math.abs(gameState.worldProgress - 4) < 0.36 && gameState.churchClimbProgress > 0.04) ||
                                  Math.abs(gameState.worldProgress - 2) < 0.4 || Math.abs(gameState.worldProgress - 3) < 0.4;
@@ -418,7 +421,7 @@ let edgeHintTimer = null;
             if (Math.abs(wp - 2) < 1.05) renderCityShops();
             if (Math.abs(wp - 3) < 1.05) renderStadium();
             if (Math.abs(wp - 4) < 1.05) renderChurchHill();
-            if (Math.abs(wp - 5) < 1.05) renderTeachersCampHill();
+            if (Math.abs(wp - 5) < 1.05) renderCityHubRooftop();
             animFrameId = requestAnimationFrame(animateLoop);
         }
 

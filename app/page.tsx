@@ -287,7 +287,7 @@ export default function WeddingPage() {
           {/* STAGE 4 (02:00 PM): ST. ALOYSIUS GONZAGA PARISH CHURCH */}
           <Stage4Church />
 
-          {/* STAGE 5 (05:15 PM BAGUIO GOLDEN HOUR): TEACHER'S CAMP WHITE HALL */}
+          {/* STAGE 5 (05:15 PM BAGUIO GOLDEN HOUR): CITY HUB ROOFTOP RECEPTION */}
           <Stage5Venue onOpenMapModal={() => setMapModalOpen(true)} />
 
           {/* STAGE 6 (07:30 PM): PRE-NUP GALLERY */}

@@ -210,7 +210,7 @@ export function playSfx(type: 'blip' | 'step' | 'coin' | 'pickup' | 'chirp' | 'b
       osc.stop(now + i * 0.06 + 0.16);
     });
   } else if (type === 'dance') {
-    // Upbeat 8-bit Baguio Porch Dance Groove
+    // Upbeat 8-bit Baguio Rooftop Dance Groove
     [392.0, 523.25, 659.25, 783.99, 659.25, 783.99].forEach((f, i) => {
       if (!audioCtx) return;
       const osc = audioCtx.createOscillator();

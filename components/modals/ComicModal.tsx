@@ -93,7 +93,7 @@ export default function ComicModal({ isOpen, onClose }: ComicModalProps) {
             </span>
             <p style={{ fontSize: "15px", marginTop: "6px" }}>
               Jero dropped to one knee with the Legendary Diamond Ring—and Viah
-              said YES! Next stop: Teacher&apos;s Camp, Baguio!
+              said YES! Next stop: City Hub, Baguio!
             </p>
           </div>
         </div>

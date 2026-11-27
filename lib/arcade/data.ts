@@ -78,7 +78,7 @@ export const SF2_ROSTER_DATA: HeroData[] = [
     mapX: 0.72,
     mapY: 0.7,
     flagCol: "#22c55e",
-    lockMsg: "🐾 PREVIEW ONLY: MANJU IS LOCKED IN FOR PORCH DANCE DUTY!",
+    lockMsg: "🐾 PREVIEW ONLY: MANJU IS LOCKED IN FOR ROOFTOP DANCE DUTY!",
   },
   {
     id: "white_spitz",
@@ -177,7 +177,7 @@ export const GALLERY_FILES = [
 
 export const DEFAULT_ROSTER: PartyMember[] = [
   // { name: 'Stephen Stills', party: '2P (+1 GUEST)', clan: 'Team Jero', guestCount: 1, addedGuests: ['Julie Powers'], msg: 'Baguio jackets packed! Ready for Stage 3!' },
-  // { name: 'Kim Pine', party: '1P (SOLO)', clan: 'Team Viah', guestCount: 0, addedGuests: [], msg: "Drums are tuned. See you at Teacher\'s Camp!" },
+  // { name: 'Kim Pine', party: '1P (SOLO)', clan: 'Team Viah', guestCount: 0, addedGuests: [], msg: "Drums are tuned. See you at City Hub!" },
   // { name: 'Wallace Wells', party: '2P (+1 GUEST)', clan: 'Both Players', guestCount: 1, addedGuests: ['Mobile'], msg: '10/10 Brawler Wedding of the Century!' },
   // { name: 'Knives Chau', party: '1P (SOLO)', clan: 'Team Viah', guestCount: 0, addedGuests: [], msg: 'CRITICAL HIT FOR JERO & VIAH!! 💖✨' }
 ];
@@ -220,9 +220,9 @@ export const STAGE_INFO: StageInfo[] = [
   },
   {
     icon: "🌅",
-    time: "05:15 PM BAGUIO SUNSET • PORCH DANCE",
+    time: "05:15 PM BAGUIO SUNSET • ROOFTOP DANCE",
     speech:
-      '"💃 Reception time! Climbing the Teacher\'s Camp hill stairs to the White House for a Porch Dance!"',
+      '"💃 Reception time! Riding the City Hub elevator up to the rooftop for a Rooftop Dance!"',
   },
   {
     icon: "🌆",
