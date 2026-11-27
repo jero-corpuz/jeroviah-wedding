@@ -69,7 +69,7 @@ export default function Stage4Church() {
                   <b>After</b> — photos on the church steps
                 </li>
                 <li>
-                  <b>Then</b> — reception at Teacher&apos;s Camp ▶
+                  <b>Then</b> — reception at City Hub ▶
                 </li>
               </ul>
             </div>

@@ -1185,7 +1185,7 @@
         }
 
         /* =====================================================================
-           5B. HILLTOP DIORAMA SPLIT LAYOUTS (STAGE 3 TEACHER'S CAMP & STAGE 5 CHURCH)
+           5B. HILLTOP DIORAMA SPLIT LAYOUTS (STAGE 4 CHURCH & STAGE 5 CITY HUB)
            ===================================================================== */
         .hill-stage-split {
             width: 100%;
@@ -1206,7 +1206,7 @@
             flex-direction: column;
             justify-content: flex-end;
             align-items: center;
-            /* Extend slightly down so the hill stone stairs meet the 2.5D sidewalk curb seamlessly */
+            /* Extend slightly down so the diorama ground meets the 2.5D sidewalk curb seamlessly */
             margin-bottom: -14px;
             z-index: 30;
         }

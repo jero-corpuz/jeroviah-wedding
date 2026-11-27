@@ -45,16 +45,17 @@ export default function MapModal({ isOpen, onClose }: MapModalProps) {
         </div>
         <p style={{ fontSize: "16px", lineHeight: 1.5 }}>
           <strong>🚗 By Car:</strong> Take NLEX → SCTEX → TPLEX, then ascend via
-          scenic mountain highways straight to our heritage wedding venue.
+          scenic mountain highways straight to our reception at City Hub,
+          Baguio City.
           <br />
           <br />
           <strong>🚌 By Transport:</strong> Deluxe buses drop you right in town.
-          Local transit and taxis provide quick access to the grounds.
+          Local transit and taxis provide quick access to City Hub.
           <br />
           <br />
           <strong>🧥 February Armor:</strong> Evening mountain air is brisk!
-          Equip suits, coats, shawls, and comfortable block heels for the outdoor
-          grounds.
+          Equip suits, coats, shawls, and comfortable block heels for the open-air
+          rooftop.
         </p>
       </div>
     </div>

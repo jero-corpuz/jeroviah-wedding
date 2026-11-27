@@ -19,7 +19,7 @@ export function downloadIcsCalendar() {
     `DTEND:${EVENT_END_UTC}`,
     'SUMMARY:Jero & Viah Wedding (Baguio City)',
     "LOCATION:St. Aloysius Gonzaga Parish Church\\, SLU\\, 28 Lower Bonifacio St\\, Baguio\\, 2600 Benguet",
-    "DESCRIPTION:Ceremony 2:00 PM at St. Aloysius Gonzaga Parish Church. Reception follows at Teacher's Camp. Motif: sage\\, eucalyptus\\, slate blue\\, dusty blue (no white).",
+    "DESCRIPTION:Ceremony 2:00 PM at St. Aloysius Gonzaga Parish Church. Reception follows at City Hub\\, Baguio City. Motif: sage\\, eucalyptus\\, slate blue\\, dusty blue (no white).",
     'END:VEVENT',
     'END:VCALENDAR'
   ].join('\r\n');

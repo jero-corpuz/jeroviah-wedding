@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { replayPorchDance } from "@/lib/arcade/dioramas";
+import { replayRooftopDance } from "@/lib/arcade/dioramas";
 
 interface Stage5VenueProps {
   onOpenMapModal?: () => void;
@@ -11,25 +11,25 @@ export default function Stage5Venue({ onOpenMapModal }: Stage5VenueProps) {
   return (
     <section className="open-air-stage" id="stage-5">
       <div className="hill-stage-split">
-        {/* LEFT / CENTER: PIXEL DIORAMA OF TEACHER'S CAMP WHITE AMERICAN COLONIAL HOUSE ON A PINE HILL WITH GRAND STAIRS */}
+        {/* LEFT / CENTER: PIXEL DIORAMA OF CITY HUB, BAGUIO: THE PARTY RIDES THE GLASS ELEVATOR TO THE ROOFTOP */}
         <div className="hill-diorama-box">
           <div
             className="hill-action-floating-pill"
-            onClick={replayPorchDance}
+            onClick={replayRooftopDance}
           >
-            💃 CLICK TO WATCH JERO, VIAH &amp; 3 PUPS CLIMB THE HILL STAIRS &amp; DANCE!
+            💃 CLICK TO WATCH JERO, VIAH &amp; 3 PUPS RIDE THE ELEVATOR TO THE ROOFTOP &amp; DANCE!
           </div>
           <canvas
-            id="teachersCampHillCanvas"
+            id="cityHubCanvas"
             width="660"
             height="370"
             className="pixel-canvas hill-diorama-canvas"
-            onClick={replayPorchDance}
-            title="Click to replay Jero, Viah & the 3 Dogs climbing the Teacher's Camp hill stairs and dancing on the porch!"
+            onClick={replayRooftopDance}
+            title="Click to replay Jero, Viah & the 3 Dogs riding the City Hub elevator up to the rooftop and dancing!"
           />
         </div>
 
-        {/* RIGHT: COMPACT CAMP TRAIL POST SIGNBOARD */}
+        {/* RIGHT: COMPACT VENUE SIGNBOARD */}
         <div className="trail-kiosk-panel">
           <div className="floodlight-bar">
             <div className="floodlight-lamp" />
@@ -52,7 +52,7 @@ export default function Stage5Venue({ onOpenMapModal }: Stage5VenueProps) {
               >
                 🌅 STAGE 05 • RECEPTION VENUE
               </span>
-              <span className="crit-hit-banner">💃 PORCH DANCE +999!</span>
+              <span className="crit-hit-banner">💃 ROOFTOP DANCE +999!</span>
             </div>
 
             <h2
@@ -63,7 +63,7 @@ export default function Stage5Venue({ onOpenMapModal }: Stage5VenueProps) {
                 marginTop: "5px",
               }}
             >
-              WHITE HALL HERITAGE HOUSE
+              CITY HUB ROOFTOP
             </h2>
             <p
               style={{
@@ -73,7 +73,7 @@ export default function Stage5Venue({ onOpenMapModal }: Stage5VenueProps) {
                 margin: "3px 0",
               }}
             >
-              📍 Scenic Mountain Heritage Grounds (Est. 1908)
+              📍 City Hub, Baguio City
             </p>
 
             <div
@@ -81,9 +81,9 @@ export default function Stage5Venue({ onOpenMapModal }: Stage5VenueProps) {
               style={{ marginTop: "5px", background: "#fffbeb" }}
             >
               <p style={{ fontSize: "14px", lineHeight: 1.35 }}>
-                <strong>🏡 Old American Heritage House:</strong> Iconic white
-                colonial clapboard architecture atop a terraced pine hill (+100
-                Pine Forest Aura, crisp mountain breeze)!
+                <strong>🏙️ Rooftop Party Deck:</strong> Hop in the glass
+                elevator and ride all the way up for a sunset reception above
+                the city (+100 Skyline Aura, crisp mountain breeze)!
               </p>
               <div
                 style={{
@@ -149,11 +149,11 @@ export default function Stage5Venue({ onOpenMapModal }: Stage5VenueProps) {
               }}
             >
               <button
-                onClick={replayPorchDance}
+                onClick={replayRooftopDance}
                 className="arcade-btn btn-red"
                 style={{ flex: 1 }}
               >
-                💃 REPLAY PORCH DANCE
+                💃 REPLAY ROOFTOP DANCE
               </button>
               <button
                 onClick={onOpenMapModal}
@@ -163,7 +163,7 @@ export default function Stage5Venue({ onOpenMapModal }: Stage5VenueProps) {
                 🗺️ TRAVEL GUIDE
               </button>
               <a
-                href="https://maps.google.com/?q=Baguio+Teachers+Camp"
+                href="https://maps.google.com/?q=City+Hub+Baguio+City"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="arcade-btn btn-green"

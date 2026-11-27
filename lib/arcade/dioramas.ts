@@ -353,7 +353,7 @@ function lampGlow(ctx, x, y, r, col, alpha) {
             previewSf2Character(gameState.sf2SelectedIndex, true);
         }
 
-        export function replayPorchDance() {
+        export function replayRooftopDance() {
             if (!isSfxEnabled()) toggleAudio(true);
             if (Math.round(gameState.targetProgress) !== 5) walkToStage(5);
             gameState.campClimbProgress = 0.05;
@@ -362,12 +362,12 @@ function lampGlow(ctx, x, y, r, col, alpha) {
             addBrawlerScore(300, 500);
             const speechEl = document.getElementById('walkerSpeechText');
             if (speechEl) {
-                speechEl.textContent = '"💃 Climbing the Teacher\'s Camp hill stairs with Baki, Manju & Shiro for a White Hall Porch Dance!"';
+                speechEl.textContent = '"💃 Riding the City Hub elevator up to the rooftop with Baki, Manju & Shiro for a Rooftop Dance!"';
             }
             gameState.combatPopups.push({
                 xRatio: 0.42,
                 yRatio: 0.24,
-                text: '💃 WHITE HALL PORCH DANCE!',
+                text: '💃 CITY HUB ROOFTOP DANCE!',
                 sub: '+999 GROOVE COMBO',
                 life: 95,
                 color: '#fde047'
@@ -395,342 +395,476 @@ function lampGlow(ctx, x, y, r, col, alpha) {
             });
         }
 
-        const CAMP = { hx: 140, hy: 46, hw: 380, hh: 158, stairTopY: 202, stairBotY: 362 };
+        // City Hub reception tower: a glass elevator on the right rides the party from the plaza up to the rooftop deck
+        const HUB = { tx: 120, tw: 330, deckY: 92, groundY: 340, ecx: 515, carW: 110, carH: 78, danceCx: 285 };
+        const HUB_X0 = 40, HUB_X1 = 620;   // span of the curved entrance canopies
 
-        // Hill, White Hall & staircase: everything that never moves
-        function paintCampScene(ctx, W) {
-            const { hx, hy, hw, hh, stairTopY, stairBotY } = CAMP;
-            // 2. Terraced Baguio Green Pine Hill & Stone Retaining Walls
-            // Upper hill lawn
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(56, 196, 548, 174);
-            ctx.fillStyle = '#1b4332';
-            ctx.fillRect(60, 200, 540, 56);
-            ctx.fillStyle = '#2d6a4f';
-            ctx.fillRect(60, 200, 540, 14);
+        // y on a canopy arch (symmetric quadratic, ends at yEnd, control point yCtl) at x
+        function archY(x, yEnd, yCtl) {
+            const t = Math.min(1, Math.max(0, (x - HUB_X0) / (HUB_X1 - HUB_X0)));
+            return (1 - t) * (1 - t) * yEnd + 2 * (1 - t) * t * yCtl + t * t * yEnd;
+        }
+        // Closed region between two arches (or an arch and a straight line when botCtl === botEnd)
+        function archBand(g, topEnd, topCtl, botEnd, botCtl) {
+            const mid = (HUB_X0 + HUB_X1) / 2;
+            g.beginPath();
+            g.moveTo(HUB_X0, topEnd);
+            g.quadraticCurveTo(mid, topCtl, HUB_X1, topEnd);
+            g.lineTo(HUB_X1, botEnd);
+            g.quadraticCurveTo(mid, botCtl, HUB_X0, botEnd);
+            g.closePath();
+        }
+        function roundRectPath(g, x, y, w, h, r) {
+            g.beginPath();
+            g.moveTo(x + r, y);
+            g.arcTo(x + w, y, x + w, y + h, r);
+            g.arcTo(x + w, y + h, x, y + h, r);
+            g.arcTo(x, y + h, x, y, r);
+            g.arcTo(x, y, x + w, y, r);
+            g.closePath();
+        }
 
-            // Middle stone retaining wall & hydrangea flower bushes
-            ctx.fillStyle = '#475569';
-            ctx.fillRect(42, 252, 576, 36);
-            for (let bx = 48, n = 0; bx < 610; bx += 28, n++) {
-                ctx.fillStyle = n % 2 === 0 ? '#64748b' : '#94a3b8';
-                ctx.fillRect(bx, 256, 24, 12);
-                ctx.fillStyle = n % 2 === 0 ? '#94a3b8' : '#7c8aa0';
-                ctx.fillRect(bx + 6, 272, 20, 12);
+        // Canopy arches: [topEnd, topCtl, botEnd, botCtl]
+        const CANOPY_A = [238, 222, 250, 234];
+        const CANOPY_B = [266, 250, 278, 262];
+        const SOFFIT_FLOOR = 298;
+        // Warm LED strips zig-zagging across the wood soffits (like the real City Hub canopy)
+        const HUB_LEDS = [];
+        for (let x = 52; x + 44 <= HUB_X1 - 8; x += 44) {
+            const a = (xx) => archY(xx, CANOPY_A[2], CANOPY_A[3]) + 1;
+            const b = (xx) => archY(xx, CANOPY_B[0], CANOPY_B[1]) - 1;
+            const c = (xx) => archY(xx, CANOPY_B[2], CANOPY_B[3]) + 1;
+            HUB_LEDS.push([x, a(x), x + 22, b(x + 22)], [x + 22, b(x + 22), x + 44, a(x + 44)]);
+            HUB_LEDS.push([x, c(x), x + 22, SOFFIT_FLOOR - 1], [x + 22, SOFFIT_FLOOR - 1, x + 44, c(x + 44)]);
+        }
+        // Dormer windows on the stone-clad column: [x, y, lit]
+        const HUB_DORMERS = [];
+        for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 2; c++) {
+                HUB_DORMERS.push([HUB.tx + 128 + c * 42, 110 + r * 32, (r * 2 + c) % 3 === 0]);
             }
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-            ctx.fillRect(42, 252, 576, 3);                              // shadow under the lawn's lip
+        }
 
-            // Lower sloped lawn meeting the sidewalk curb
-            ctx.fillStyle = '#14532d';
-            ctx.fillRect(16, 288, 628, 82);
-            ctx.fillStyle = '#166534';
-            ctx.fillRect(16, 288, 628, 16);
+        // Towers, rooftop deck, canopies, lobby, marble sign & the empty elevator shaft: everything that never moves
+        function paintCityHubScene(ctx, W, H) {
+            const { tx, tw, deckY, groundY, ecx } = HUB;
 
-            // Blue & Pink Baguio Hydrangeas along the hill terraces
-            const flowerCols = ['#38bdf8', '#f472b6', '#facc15', '#a78bfa'];
-            [75, 118, 162, 482, 526, 570].forEach((fx, i) => {
-                ctx.fillStyle = '#064e3b';
-                ctx.fillRect(fx, 238, 28, 16);
-                ctx.fillStyle = flowerCols[i % flowerCols.length];
-                ctx.fillRect(fx + 4, 234, 8, 8);
-                ctx.fillRect(fx + 15, 236, 8, 8);
-            });
-
-            // Grass tufts & wild flowers on the lawns
-            speckle(ctx, 60, 214, 540, 22, '#40916c', 70, 3);
-            speckle(ctx, 16, 304, 628, 62, '#15803d', 150, 5);
-            speckle(ctx, 16, 310, 628, 54, '#0f3d22', 90, 9);
-            speckle(ctx, 16, 312, 628, 50, '#fde047', 14, 21);
-
-            // 3. OLD AMERICAN COLONIAL WHITE HERITAGE HOUSE (Teacher's Camp White Hall)
-
-            // Brick Chimneys
+            // 1. Second City Hub tower behind on the right (rounded corner, white slabs & glass bands)
             ctx.fillStyle = '#000';
-            ctx.fillRect(hx + 34, hy - 22, 24, 30);
-            ctx.fillRect(hx + hw - 58, hy - 22, 24, 30);
-            ctx.fillStyle = '#991b1b';
-            ctx.fillRect(hx + 37, hy - 19, 18, 26);
-            ctx.fillRect(hx + hw - 55, hy - 19, 18, 26);
-
-            // Dark Forest-Green Heritage Gabled Roof
-            ctx.fillStyle = '#000';
-            ctx.beginPath();
-            ctx.moveTo(hx - 18, hy + 38);
-            ctx.lineTo(hx + hw / 2, hy - 26);
-            ctx.lineTo(hx + hw + 18, hy + 38);
-            ctx.closePath();
+            roundRectPath(ctx, 459, 27, 200, 240, 30);
             ctx.fill();
-
-            ctx.fillStyle = '#14532d';
-            ctx.beginPath();
-            ctx.moveTo(hx - 12, hy + 35);
-            ctx.lineTo(hx + hw / 2, hy - 22);
-            ctx.lineTo(hx + hw + 12, hy + 35);
-            ctx.closePath();
-            ctx.fill();
-
-            // Roof shingles & a lit ridge line
-            shingles(ctx, hx - 12, hy + 35, hx + hw / 2, hy - 22, hx + hw + 12, '#0f3d22');
-            ctx.fillStyle = '#166534';
-            ctx.fillRect(hx + 28, hy + 20, hw - 56, 3);
-            ctx.fillRect(hx + 68, hy + 7, hw - 136, 3);
-
-            // White Colonial Clapboard Siding Body
-            ctx.fillStyle = '#000';
-            ctx.fillRect(hx - 4, hy + 35, hw + 8, hh - 30);
-            ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(hx, hy + 38, hw, hh - 36);
-
-            // Horizontal American Clapboard Siding Lines
-            ctx.fillStyle = '#cbd5e1';
-            for (let sy = hy + 46; sy < hy + hh; sy += 8) {
-                ctx.fillRect(hx + 2, sy, hw - 4, 2);
-            }
-            // Shadow cast by the eaves
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
-            ctx.fillRect(hx, hy + 38, hw, 6);
-
-            // Center Triangular Pediment Gable over the Front Porch
-            ctx.fillStyle = '#000';
-            ctx.beginPath();
-            ctx.moveTo(hx + 96, hy + 96);
-            ctx.lineTo(hx + hw / 2, hy + 36);
-            ctx.lineTo(hx + hw - 96, hy + 96);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.moveTo(hx + 102, hy + 93);
-            ctx.lineTo(hx + hw / 2, hy + 41);
-            ctx.lineTo(hx + hw - 102, hy + 93);
-            ctx.closePath();
-            ctx.fill();
-
-            // Heritage Signboard on Pediment: "TEACHERS' CAMP 1908"
-            ctx.fillStyle = '#14532d';
-            ctx.fillRect(hx + 124, hy + 73, 132, 18);
-            ctx.fillStyle = '#fde047';
-            ctx.font = 'bold 8px "Press Start 2P", monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText("TEACHERS' CAMP", hx + hw / 2, hy + 85);
-
-            // Upper & Lower Colonial Multi-Pane Windows with Dark Green Shutters & Warm Golden Glow
-            const winX = [hx + 24, hx + 76, hx + hw - 104, hx + hw - 52];
-            winX.forEach(wx => {
-                [hy + 48, hy + 108].forEach(wy => {
-                    // Green Shutters
-                    ctx.fillStyle = '#14532d';
-                    ctx.fillRect(wx - 6, wy, 6, 30);
-                    ctx.fillRect(wx + 24, wy, 6, 30);
-                    // Window Frame
-                    ctx.fillStyle = '#0f172a';
-                    ctx.fillRect(wx, wy, 24, 30);
-                    // Warm Glowing Glass
-                    ctx.fillStyle = '#fef08a';
-                    ctx.fillRect(wx + 3, wy + 3, 18, 24);
-                    // White Window Mullions
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(wx + 11, wy + 3, 2, 24);
-                    ctx.fillRect(wx + 3, wy + 14, 18, 2);
-                });
-            });
-
-            // Double Colonial Entrance Doors on the Center Porch
-            ctx.fillStyle = '#000';
-            ctx.fillRect(hx + hw / 2 - 26, hy + 106, 52, 54);
-            ctx.fillStyle = '#451a03';
-            ctx.fillRect(hx + hw / 2 - 22, hy + 110, 44, 50);
-            ctx.fillStyle = '#fef08a';
-            ctx.fillRect(hx + hw / 2 - 16, hy + 116, 12, 18);
-            ctx.fillRect(hx + hw / 2 + 4, hy + 116, 12, 18);
-
-            // Wrap-Around White Colonial Columns & Front Porch Veranda Deck
-            const porchY = hy + 152; // y = 198
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(hx - 8, porchY, hw + 16, 12);
-
-            // White Colonial Pillars & Balustrade Railings
-            const colOffsets = [hx + 8, hx + 64, hx + 118, hx + hw - 126, hx + hw - 72, hx + hw - 16];
-            colOffsets.forEach(cx => {
-                ctx.fillStyle = '#000';
-                ctx.fillRect(cx - 2, hy + 94, 12, 60);
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(cx, hy + 94, 8, 60);
-            });
-
-            // White Porch Railing left & right of center stairs
             ctx.fillStyle = '#e2e8f0';
-            ctx.fillRect(hx + 8, porchY - 16, 118, 4);
-            ctx.fillRect(hx + hw - 126, porchY - 16, 118, 4);
-            for (let rx = hx + 12; rx < hx + 124; rx += 10) {
-                ctx.fillRect(rx, porchY - 16, 3, 16);
-                ctx.fillRect(rx + (hw - 136), porchY - 16, 3, 16);
+            roundRectPath(ctx, 462, 30, 194, 236, 28);
+            ctx.fill();
+            for (let y = 46, n = 0; y < 244; y += 18, n++) {
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(466, y, 190, 9);
+                for (let x = 470; x < 652; x += 16) {
+                    ctx.fillStyle = (x / 16 + n) % 5 === 0 ? '#cbd5e1' : '#64748b';
+                    ctx.fillRect(x, y + 1, 13, 7);
+                }
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(462, y + 9, 194, 2);
             }
 
-            // 4. GRAND HERITAGE STONE STAIRCASE UP THE HILL (From Bottom Street y=356 to Porch y=200)
-            const numSteps = 12;
-            for (let i = 0; i < numSteps; i++) {
-                const t = i / (numSteps - 1);
-                const sy = stairTopY + t * (stairBotY - stairTopY - 12);
-                const sw = 96 + t * 68;
-                const sx = W * 0.5 - sw * 0.5;
-
-                // Step stone shadow & tread
-                ctx.fillStyle = '#0f172a';
-                ctx.fillRect(sx - 6, sy, sw + 12, 15);
-                ctx.fillStyle = i % 2 === 0 ? '#cbd5e1' : '#94a3b8';
-                ctx.fillRect(sx, sy + 2, sw, 11);
-                ctx.fillStyle = 'rgba(255,255,255,0.45)';
-                ctx.fillRect(sx, sy + 2, sw, 2);                       // lit front edge of the tread
-                ctx.fillStyle = 'rgba(15,23,42,0.18)';
-                ctx.fillRect(sx, sy + 10, sw, 3);
-
-                // Stepped White Stone Balustrades on Both Sides
-                ctx.fillStyle = '#f8fafc';
-                ctx.fillRect(sx - 8, sy - 10, 10, 18);
-                ctx.fillRect(sx + sw - 2, sy - 10, 10, 18);
-                // Warm Lantern Posts at Bottom, Mid & Top of Stairs
-                if (i === 0 || i === 5 || i === 11) {
-                    ctx.fillStyle = '#0f172a';
-                    ctx.fillRect(sx - 7, sy - 22, 8, 14);
-                    ctx.fillRect(sx + sw - 1, sy - 22, 8, 14);
-                    ctx.fillStyle = '#fde047';
-                    ctx.fillRect(sx - 5, sy - 20, 4, 8);
-                    ctx.fillRect(sx + sw + 1, sy - 20, 4, 8);
+            // 2. Main tower body: dark mullion grid behind grey glass panes with a sky reflection band
+            ctx.fillStyle = '#000';
+            ctx.fillRect(tx - 3, deckY + 8, tw + 6, 150);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(tx, deckY + 10, tw, 146);
+            for (let y = deckY + 14, row = 0; y < 240; y += 16, row++) {
+                for (let x = tx + 4, col = 0; x < tx + tw - 4; x += 22, col++) {
+                    const refl = ((col - row + 40) % 9) < 2;
+                    const lit = (col * 7 + row * 3) % 13 === 0;
+                    ctx.fillStyle = lit ? '#fde68a' : refl ? '#a5b4c8' : (col + row) % 2 ? '#4b5d75' : '#475569';
+                    ctx.fillRect(x, y, 20, 14);
+                    if (!lit) {
+                        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+                        ctx.fillRect(x, y, 20, 2);
+                    }
                 }
             }
 
+            // Stone-clad column with little dormer windows (the photo's signature facade)
+            const colX = tx + 118, colW = 94;
+            ctx.fillStyle = '#000';
+            ctx.fillRect(colX - 2, deckY + 10, colW + 4, 146);
+            ctx.fillStyle = '#78716c';
+            ctx.fillRect(colX, deckY + 10, colW, 146);
+            stoneCourses(ctx, colX, deckY + 10, colW, 146, '#d6d3d1', '#a8a29e');
+            HUB_DORMERS.forEach(([x, y, lit]) => {
+                ctx.fillStyle = '#000';
+                ctx.fillRect(x - 4, y - 5, 40, 28);
+                ctx.fillStyle = '#f5f5f4';
+                ctx.fillRect(x - 3, y - 4, 38, 4);              // little overhang slab
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(x, y, 32, 22);
+                ctx.fillStyle = lit ? '#fde68a' : '#334155';
+                ctx.fillRect(x + 2, y + 2, 13, 18);
+                ctx.fillRect(x + 17, y + 2, 13, 18);
+                if (!lit) {
+                    ctx.fillStyle = '#64748b';
+                    ctx.fillRect(x + 2, y + 2, 13, 4);
+                    ctx.fillRect(x + 17, y + 2, 13, 4);
+                }
+            });
+
+            // 3. ROOFTOP DECK: rounded slab, glass railing, potted plants & string-light poles
+            ctx.fillStyle = '#000';
+            roundRectPath(ctx, tx - 9, deckY - 2, ecx - 62 - tx + 13, 14, 6);
+            ctx.fill();
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(tx - 6, deckY, ecx - 62 - tx + 8, 10);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(tx - 6, deckY, ecx - 62 - tx + 8, 3);
+            // Glass railing along the back of the deck
+            ctx.fillStyle = 'rgba(186,230,253,0.28)';
+            ctx.fillRect(tx - 2, deckY - 18, tw + 4, 18);
+            ctx.fillStyle = '#94a3b8';
+            for (let x = tx - 2; x <= tx + tw + 2; x += 33) ctx.fillRect(x, deckY - 18, 3, 18);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(tx - 4, deckY - 20, tw + 8, 3);
+            // Potted plants
+            [tx + 4, tx + tw - 28].forEach(px => {
+                ctx.fillStyle = '#000';
+                ctx.fillRect(px - 1, deckY - 15, 26, 15);
+                ctx.fillStyle = '#92400e';
+                ctx.fillRect(px + 1, deckY - 13, 22, 13);
+                ctx.fillStyle = '#14532d';
+                ctx.fillRect(px - 2, deckY - 30, 28, 17);
+                ctx.fillStyle = '#16a34a';
+                ctx.fillRect(px + 2, deckY - 34, 12, 10);
+                ctx.fillRect(px + 12, deckY - 28, 12, 10);
+            });
+            // String-light poles (bulbs are animated per frame)
+            ctx.fillStyle = '#1f2937';
+            ctx.fillRect(tx + 14, 26, 3, deckY - 26);
+            ctx.fillRect(tx + tw - 17, 26, 3, deckY - 26);
+
+            // 4. CURVED CONCRETE CANOPIES with wood-slat soffits over the entrance
+            const woodSoffit = (fn) => {
+                ctx.save();
+                fn();
+                ctx.clip();
+                ctx.fillStyle = '#7c4a2a';
+                ctx.fillRect(HUB_X0, 200, HUB_X1 - HUB_X0, 110);
+                ctx.fillStyle = '#5b3420';
+                for (let x = HUB_X0; x < HUB_X1; x += 6) ctx.fillRect(x, 200, 2, 110);
+                ctx.restore();
+            };
+            woodSoffit(() => archBand(ctx, CANOPY_A[2], CANOPY_A[3], CANOPY_B[0], CANOPY_B[1]));
+            woodSoffit(() => archBand(ctx, CANOPY_B[2], CANOPY_B[3], SOFFIT_FLOOR, SOFFIT_FLOOR));
+            [CANOPY_A, CANOPY_B].forEach(([te, tc, be, bc]) => {
+                archBand(ctx, te - 2, tc - 2, be + 2, bc + 2);
+                ctx.fillStyle = '#000';
+                ctx.fill();
+                archBand(ctx, te, tc, be, bc);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fill();
+                archBand(ctx, te, tc, te + 3, tc + 3);
+                ctx.fillStyle = '#f1f5f9';
+                ctx.fill();
+            });
+            // Dim LED strips (brightened per frame)
+            ctx.strokeStyle = '#b45309';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            HUB_LEDS.forEach(([x0, y0, x1, y1]) => { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); });
+            ctx.stroke();
+
+            // 5. Glass lobby storefront
+            ctx.fillStyle = '#000';
+            ctx.fillRect(HUB_X0 + 4, SOFFIT_FLOOR, HUB_X1 - HUB_X0 - 8, groundY - SOFFIT_FLOOR);
+            for (let x = HUB_X0 + 8; x < HUB_X1 - 8; x += 48) {
+                ctx.fillStyle = '#172036';
+                ctx.fillRect(x, SOFFIT_FLOOR + 2, 44, groundY - SOFFIT_FLOOR - 2);
+                ctx.fillStyle = '#3f2a14';
+                ctx.fillRect(x, groundY - 16, 44, 16);
+                ctx.fillStyle = '#fde68a';
+                ctx.fillRect(x + 12, SOFFIT_FLOOR + 5, 20, 3);
+                ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                ctx.fillRect(x + 4, SOFFIT_FLOOR + 10, 6, 22);
+            }
+
+            // 6. Plaza paving
+            ctx.fillStyle = '#a8a29e';
+            ctx.fillRect(0, groundY, W, H - groundY);
+            ctx.fillStyle = '#e7e5e4';
+            ctx.fillRect(0, groundY, W, 3);
+            ctx.fillStyle = '#78716c';
+            [352, 362].forEach(y => ctx.fillRect(0, y, W, 1));
+            for (let x = 14, r = 0; x < W; x += 30, r++) {
+                ctx.fillRect(x, groundY + 3, 1, 9);
+                ctx.fillRect(x + 15, 353, 1, 9);
+                ctx.fillRect(x, 363, 1, 7);
+            }
+
+            // 7. EXTERIOR GLASS ELEVATOR SHAFT (the car rides inside it per frame)
+            const ex0 = ecx - 62, ex1 = ecx + 62;
+            ctx.fillStyle = 'rgba(15,23,42,0.5)';
+            ctx.fillRect(ex0, 8, ex1 - ex0, groundY - 4);
+            ctx.fillStyle = 'rgba(186,230,253,0.1)';
+            for (let y = 12; y < groundY; y += 42) ctx.fillRect(ex0 + 8, y + 4, ex1 - ex0 - 16, 14);
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(ecx - 52, 8, 2, groundY - 8);
+            ctx.fillRect(ecx + 50, 8, 2, groundY - 8);
+            ctx.fillStyle = '#475569';
+            for (let y = 12; y < groundY; y += 42) ctx.fillRect(ex0, y, ex1 - ex0, 3);
+            [ex0 - 3, ex1 - 3].forEach(x => {
+                ctx.fillStyle = '#000';
+                ctx.fillRect(x - 1, 6, 8, groundY - 4);
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(x + 1, 6, 4, groundY - 4);
+            });
+            // Machine-room cap
+            ctx.fillStyle = '#000';
+            ctx.fillRect(ex0 - 6, 0, ex1 - ex0 + 12, 12);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(ex0 - 4, 0, ex1 - ex0 + 8, 10);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(ex0 - 4, 7, ex1 - ex0 + 8, 2);
+
+            // 8. WHITE MARBLE "CITY HUB" SIGN with a flower planter on top
+            ctx.fillStyle = '#000';
+            ctx.fillRect(19, 286, 206, 70);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(14, 350, 216, 12);
+            ctx.fillStyle = '#000';
+            ctx.fillRect(14, 360, 216, 2);
+            ctx.fillStyle = '#365314';
+            ctx.fillRect(22, 288, 200, 12);
+            speckle(ctx, 22, 278, 200, 16, '#166534', 90, 31);
+            speckle(ctx, 24, 280, 196, 14, '#dc2626', 34, 13);
+            speckle(ctx, 24, 282, 196, 12, '#f472b6', 14, 41);
+            speckle(ctx, 24, 284, 196, 10, '#fde047', 8, 7);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(22, 300, 200, 50);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(26, 306); ctx.lineTo(70, 330); ctx.lineTo(104, 322); ctx.lineTo(150, 348);
+            ctx.moveTo(130, 302); ctx.lineTo(168, 318); ctx.lineTo(218, 312);
+            ctx.moveTo(40, 348); ctx.lineTo(62, 336);
+            ctx.stroke();
+            speckle(ctx, 24, 302, 196, 46, '#94a3b8', 26, 5);
+            ctx.font = 'bold 18px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#000';
+            ctx.fillText('CITY HUB', 124, 337);
+            ctx.fillStyle = '#a16207';
+            ctx.fillText('CITY HUB', 123, 336);
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('CITY HUB', 122, 335);
         }
 
-        export function renderTeachersCampHill() {
-            const entry = stageCanvas('teachersCampHillCanvas');
+        // Jero, Viah & the 3 dogs in a tight walking / riding formation; feet on fy
+        function drawHubGroup(ctx, gx, fy, s, ds, frame, walking, facing) {
+            const k = s / 1.7;
+            drawJeroBrawler(ctx, gx - 38 * k, fy - 23 * s, s, frame, walking, facing, false);
+            drawViahBrawler(ctx, gx + 2 * k, fy - 23 * s, s, frame, walking, facing, false);
+            const bull = fy - 12.2 * 1.02 * ds, spitz = fy - 12.2 * 0.8 * ds;
+            drawDogBrawler(ctx, gx - 52 * k, bull, ds, frame, walking, facing, 0, 0);   // Baki
+            drawDogBrawler(ctx, gx + 24 * k, bull, ds, frame, walking, facing, 1, 0);   // Manju
+            drawDogBrawler(ctx, gx - 16 * k, spitz, ds, frame, walking, facing, 2, 0);  // Shiro
+        }
+
+        // Elevator car at floor y fy; doorOpen 0..1; inner() draws whoever is inside (between back wall & glass)
+        function drawHubElevator(ctx, fy, doorOpen, floorLabel, inner) {
+            const { ecx, carW, carH } = HUB;
+            const x0 = ecx - carW / 2, y0 = fy - carH;
+            // Hoist cables
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(ecx - 7, 10, 2, Math.max(0, y0 - 24));
+            ctx.fillRect(ecx + 5, 10, 2, Math.max(0, y0 - 24));
+            // Frame, back wall & cab light
+            ctx.fillStyle = '#000';
+            ctx.fillRect(x0 - 3, y0 - 3, carW + 6, carH + 6);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(x0, y0, carW, carH);
+            ctx.fillStyle = '#3b4a61';
+            for (let x = x0 + 6; x < x0 + carW - 6; x += 26) ctx.fillRect(x, y0 + 10, 22, carH - 18);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(x0 + 4, y0 + carH * 0.55, carW - 8, 2);  // handrail
+            ctx.fillStyle = '#fde68a';
+            ctx.fillRect(x0 + 10, y0 + 3, carW - 20, 3);
+            lampGlow(ctx, ecx, y0 + 8, 18, '#fde68a', 0.22);
+            // Floor
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(x0, fy - 4, carW, 4);
+
+            inner();
+
+            // Glass front & sliding glass doors
+            const dw = (carW / 2) * (1 - doorOpen);
+            ctx.fillStyle = 'rgba(186,230,253,0.2)';
+            ctx.fillRect(x0, y0 + 8, dw, carH - 12);
+            ctx.fillRect(x0 + carW - dw, y0 + 8, dw, carH - 12);
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            if (dw > 12) {
+                ctx.fillRect(x0 + 6, y0 + 14, 3, 20);
+                ctx.fillRect(x0 + carW - dw + 6, y0 + 14, 3, 20);
+            }
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(x0 + dw - 2, y0 + 8, 2, carH - 12);
+            ctx.fillRect(x0 + carW - dw, y0 + 8, 2, carH - 12);
+            // Side posts & roof
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(x0, y0, 3, carH);
+            ctx.fillRect(x0 + carW - 3, y0, 3, carH);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(x0 - 3, y0 - 8, carW + 6, 8);
+            // Floor indicator
+            ctx.fillStyle = '#000';
+            ctx.fillRect(ecx - 15, y0 - 10, 30, 13);
+            ctx.fillStyle = '#f87171';
+            ctx.font = 'bold 7px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(floorLabel, ecx, y0);
+        }
+
+        const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const phase = (p, a, b) => Math.min(1, Math.max(0, (p - a) / (b - a)));
+
+        export function renderCityHubRooftop() {
+            const entry = stageCanvas('cityHubCanvas');
             if (!entry) return;
             const { c, ctx } = entry;
             const W = c.width, H = c.height;
-            const { hx, hy, hw, stairTopY, stairBotY } = CAMP;
+            const { tx, tw, deckY, groundY, ecx, danceCx } = HUB;
             const tick = gameState.tick;
             ctx.clearRect(0, 0, W, H);
 
             gameState.campDanceBoostTimer = Math.max(0, gameState.campDanceBoostTimer - gameState.dtf);
 
-            // 1. Background Benguet Pine Trees Flanking the Heritage Hill
+            // 1. Benguet pines peeking out at the edges
             const sway = Math.sin(tick * 0.04) * 2;
-            [38, 92, 148, 505, 562, 614].forEach((px, idx) => {
-                const py = 105 + (idx % 2) * 18;
-                drawPixelPine(ctx, px + 18, py + 108, 108, '#2d6a4f', '#1b4332', '#3b2314', sway);
-            });
+            drawPixelPine(ctx, 22, 300, 150, '#2d6a4f', '#1b4332', '#3b2314', sway);
+            drawPixelPine(ctx, 88, 236, 110, '#2d6a4f', '#1b4332', '#3b2314', -sway);
+            drawPixelPine(ctx, 640, 344, 130, '#2d6a4f', '#1b4332', '#3b2314', sway);
 
-            // 2-4. Hill, White Hall & staircase
-            ctx.drawImage(staticLayer('camp', W, H, g => paintCampScene(g, W)), 0, 0);
+            // 2-8. Towers, rooftop deck, canopies, lobby, shaft & marble sign
+            ctx.drawImage(staticLayer('cityhub', W, H, g => paintCityHubScene(g, W, H)), 0, 0);
 
-            // Golden-hour glow in the windows & stair lanterns
+            // Golden-hour glow in the dormer windows
             const flick = 0.16 + Math.sin(tick * 0.13) * 0.04;
-            [hx + 24, hx + 76, hx + hw - 104, hx + hw - 52].forEach(wx => {
-                lampGlow(ctx, wx + 12, hy + 63, 20, '#fde047', flick * 0.7);
-                lampGlow(ctx, wx + 12, hy + 123, 20, '#fde047', flick * 0.7);
-            });
-            [0, 5, 11].forEach((i, k) => {
-                const t = i / 11;
-                const sy = stairTopY + t * (stairBotY - stairTopY - 12), sw = 96 + t * 68, sx = W * 0.5 - sw * 0.5;
-                const a = 0.3 + Math.sin(tick * 0.17 + k * 2) * 0.08;
-                lampGlow(ctx, Math.round(sx - 3), Math.round(sy - 16), 10, '#fde047', a);
-                lampGlow(ctx, Math.round(sx + sw + 3), Math.round(sy - 16), 10, '#fde047', a);
-            });
+            HUB_DORMERS.forEach(([x, y, lit]) => { if (lit) lampGlow(ctx, x + 16, y + 11, 18, '#fde047', flick * 0.7); });
 
-            // Warm String Lights Hanging Across the White Hall Porch
-            for (let lx = hx + 16, n = 0; lx < hx + hw - 16; lx += 22, n++) {
+            // Pulsing canopy LED strips with a chasing sparkle
+            ctx.save();
+            ctx.globalAlpha = 0.55 + Math.sin(tick * 0.09) * 0.3;
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            HUB_LEDS.forEach(([x0, y0, x1, y1]) => { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); });
+            ctx.stroke();
+            ctx.restore();
+            const chase = HUB_LEDS[Math.floor(tick / 5) % HUB_LEDS.length];
+            lampGlow(ctx, (chase[0] + chase[2]) / 2, (chase[1] + chase[3]) / 2, 8, '#fef3c7', 0.5);
+
+            // Rooftop string lights sagging between the poles
+            const p0 = tx + 15, p1 = tx + tw - 15;
+            for (let n = 0, lx = p0 + 8; lx < p1 - 4; lx += 18, n++) {
+                const ly = 28 + Math.sin(Math.PI * (lx - p0) / (p1 - p0)) * 12;
                 const on = (Math.floor(tick / 10) + n) % 2 === 0;
                 ctx.fillStyle = '#1f2937';
-                ctx.fillRect(lx + 5, hy + 96 + (n % 2), 17, 1);       // the wire
-                lampGlow(ctx, lx + 2, hy + 100, 5, on ? '#fde047' : '#fb7185', 0.35);
+                ctx.fillRect(lx - 9, Math.round(ly) - 2, 18, 1);
+                lampGlow(ctx, lx, ly + 2, 5, on ? '#fde047' : '#fb7185', 0.35);
                 ctx.fillStyle = on ? '#fde047' : '#fb7185';
-                ctx.fillRect(lx, hy + 98, 5, 5);
+                ctx.fillRect(lx - 2, Math.round(ly), 5, 5);
             }
 
-            // 5. ANIMATE JERO, VIAH & THEIR 3 DOGS CLIMBING THE STAIRS & DANCING ON THE PORCH!
-            ctx.textAlign = 'center';
+            // 9. JERO, VIAH & THE 3 DOGS: walk in → doors close → ride up → doors open → step out → ROOFTOP DANCE!
             const prog = Math.max(0.05, gameState.campClimbProgress);
-            const charScale = 2.45 - prog * 0.25;
+            const walkFrame = Math.floor(tick / 4) % 4;
+            const RIDE_S = 1.7, RIDE_DS = 1.25;
 
             if (prog < 0.98) {
-                // Climbing step-by-step up the hill staircase!
-                const climbY = stairBotY - 58 - prog * (stairBotY - stairTopY - 22);
-                const stepBounce = Math.abs(Math.sin(prog * Math.PI * 12)) * 6;
-                const walkFrame = Math.floor(gameState.tick / 4) % 4;
-                const cx = W * 0.5;
-
-                // 3 Dogs climbing alongside Jero & Viah
-                drawDogBrawler(ctx, cx - 88, climbY + 22 - stepBounce * 0.6, charScale * 0.88, walkFrame, true, 1, 0, 0); // Black Bulldog
-                drawDogBrawler(ctx, cx + 62, climbY + 24 - stepBounce * 0.6, charScale * 0.88, walkFrame, true, -1, 1, 0); // Brown Bulldog
-                drawDogBrawler(ctx, cx - 56, climbY + 38 - stepBounce * 0.8, charScale * 0.88, walkFrame, true, 1, 2, 0); // White Japanese Spitz
-
-                drawJeroBrawler(ctx, cx - 36, climbY - stepBounce, charScale, walkFrame, true, 1, false);
-                drawViahBrawler(ctx, cx + 6, climbY - stepBounce, charScale, walkFrame, true, -1, false);
+                let carFy = groundY, doorOpen = 1, label = 'L', inner;
+                if (prog < 0.25) {
+                    // Strolling across the plaza into the waiting car
+                    const t = easeInOut(phase(prog, 0.05, 0.25));
+                    const gx = 360 + t * (ecx + 4 - 360);
+                    inner = () => drawHubGroup(ctx, gx, groundY, RIDE_S, RIDE_DS, walkFrame, t < 1, 1);
+                } else if (prog < 0.80) {
+                    // Doors slide shut, then up the glass shaft past every floor
+                    doorOpen = 1 - phase(prog, 0.25, 0.32);
+                    const ride = easeInOut(phase(prog, 0.32, 0.80));
+                    carFy = groundY - ride * (groundY - deckY);
+                    label = ride <= 0 ? 'L' : ride >= 1 ? 'RF' : String(2 + Math.floor(ride * 8));
+                    inner = () => drawHubGroup(ctx, ecx + 4, carFy, RIDE_S, RIDE_DS, 0, false, 1);
+                } else {
+                    // Ding! Doors open on the rooftop and the party steps out onto the deck
+                    carFy = deckY;
+                    label = 'RF';
+                    doorOpen = phase(prog, 0.80, 0.87);
+                    const t = easeInOut(phase(prog, 0.87, 0.98));
+                    const gx = ecx + 4 - t * (ecx + 4 - danceCx);
+                    const s = RIDE_S + t * 0.2, ds = RIDE_DS + t * 0.2;
+                    inner = () => drawHubGroup(ctx, gx, deckY, s, ds, walkFrame, t > 0, t > 0 ? -1 : 1);
+                }
+                drawHubElevator(ctx, carFy, doorOpen, label, inner);
             } else {
-                // Reached the Teacher's Camp Front Porch! Perform the Animated Porch Dance!
-                const porchFloorY = stairTopY - 46;
-                const cx = W * 0.5;
-                const beat = Math.floor(gameState.tick / 8);
-                const swayX = Math.sin(gameState.tick * 0.14) * 14;
-                const hopJero = (beat % 2 === 0) ? -7 : 0;
-                const hopViah = (beat % 2 === 1) ? -7 : 0;
-                const faceJero = Math.cos(gameState.tick * 0.14) >= 0 ? 1 : -1;
-                const faceViah = -faceJero;
-                const danceFrame = Math.floor(gameState.tick / 5) % 4;
+                // Empty car waiting at the roof, doors open
+                drawHubElevator(ctx, deckY, 1, 'RF', () => {});
 
-                // Colorful Party Spotlights over the White Hall Porch
+                const cx = danceCx;
+                const beat = Math.floor(tick / 8);
+                const swayX = Math.sin(tick * 0.14) * 12;
+                const hopJero = (beat % 2 === 0) ? -6 : 0;
+                const hopViah = (beat % 2 === 1) ? -6 : 0;
+                const faceJero = Math.cos(tick * 0.14) >= 0 ? 1 : -1;
+                const faceViah = -faceJero;
+                const danceFrame = Math.floor(tick / 5) % 4;
+                const S = 1.9, DS = 1.45;
+                const personY = deckY - 23 * S;
+
+                // Colorful party spotlights sweeping down onto the rooftop deck
                 ctx.save();
-                ctx.globalAlpha = 0.22 + Math.sin(gameState.tick * 0.1) * 0.08;
+                ctx.globalAlpha = 0.22 + Math.sin(tick * 0.1) * 0.08;
                 ctx.fillStyle = beat % 2 === 0 ? '#fde047' : '#ff2a85';
                 ctx.beginPath();
-                ctx.moveTo(cx - 50, hy + 95);
-                ctx.lineTo(cx - 115, porchFloorY + 56);
-                ctx.lineTo(cx + 15, porchFloorY + 56);
+                ctx.moveTo(cx - 50, 0);
+                ctx.lineTo(cx - 115, deckY);
+                ctx.lineTo(cx + 15, deckY);
                 ctx.closePath();
                 ctx.fill();
-
                 ctx.fillStyle = beat % 2 === 0 ? '#38bdf8' : '#4ade80';
                 ctx.beginPath();
-                ctx.moveTo(cx + 50, hy + 95);
-                ctx.lineTo(cx - 15, porchFloorY + 56);
-                ctx.lineTo(cx + 115, porchFloorY + 56);
+                ctx.moveTo(cx + 50, 0);
+                ctx.lineTo(cx - 15, deckY);
+                ctx.lineTo(cx + 115, deckY);
                 ctx.closePath();
                 ctx.fill();
                 ctx.restore();
 
-                // Dancing Dogs on the Porch (Black Bulldog, Brown Bulldog & Small White Japanese Spitz)
-                const dogJump0 = Math.abs(Math.sin(gameState.tick * 0.18)) * 10;
-                const dogJump1 = Math.abs(Math.sin(gameState.tick * 0.18 + 2)) * 10;
-                const dogJump2 = Math.abs(Math.sin(gameState.tick * 0.18 + 4)) * 12;
+                // Jero & Viah dancing together on the rooftop
+                drawJeroBrawler(ctx, cx - 29 + swayX * 0.5, personY + hopJero, S, danceFrame, true, faceJero, beat % 3 === 0);
+                drawViahBrawler(ctx, cx + 3 - swayX * 0.5, personY + hopViah, S, danceFrame, true, faceViah, beat % 3 === 1);
 
-                drawDogBrawler(ctx, cx - 105, porchFloorY + 20, 2.0, danceFrame, true, 1, 0, dogJump0);  // Black Bulldog
-                drawDogBrawler(ctx, cx + 74,  porchFloorY + 20, 2.0, danceFrame, true, -1, 1, dogJump1); // Brown Bulldog
-                drawDogBrawler(ctx, cx - 68,  porchFloorY + 24, 2.0, danceFrame, true, 1, 2, dogJump2);  // Small White Spitz
+                // Dancing dogs (Black Bulldog, Brown Bulldog & Small White Japanese Spitz)
+                const bull = deckY - 12.2 * 1.02 * DS, spitz = deckY - 12.2 * 0.8 * DS;
+                drawDogBrawler(ctx, cx - 92, bull, DS, danceFrame, true, 1, 0, Math.abs(Math.sin(tick * 0.18)) * 9);       // Baki
+                drawDogBrawler(ctx, cx + 60, bull, DS, danceFrame, true, -1, 1, Math.abs(Math.sin(tick * 0.18 + 2)) * 9);  // Manju
+                drawDogBrawler(ctx, cx - 58, spitz, DS, danceFrame, true, 1, 2, Math.abs(Math.sin(tick * 0.18 + 4)) * 11); // Shiro
 
-                // Jero & Viah Dancing Together on the Veranda
-                drawJeroBrawler(ctx, cx - 34 + swayX * 0.5, porchFloorY + hopJero, 2.25, danceFrame, true, faceJero, beat % 3 === 0);
-                drawViahBrawler(ctx, cx + 4 - swayX * 0.5, porchFloorY + hopViah, 2.25, danceFrame, true, faceViah, beat % 3 === 1);
-
-                // Floating Pixel Hearts & Musical Notes (♪ ♫) Above the Porch Dance
-                drawPixelHeart(ctx, cx - 6, porchFloorY - 18 + Math.sin(gameState.tick * 0.12) * 5, 2.2, '#ff2a85');
+                // Floating pixel heart & musical notes (♪ ♫)
+                drawPixelHeart(ctx, cx - 6, personY - 14 + Math.sin(tick * 0.12) * 4, 2, '#ff2a85');
+                ctx.textAlign = 'center';
                 ctx.fillStyle = '#fde047';
                 ctx.font = 'bold 14px monospace';
-                ctx.fillText('♪', cx - 48 + Math.sin(gameState.tick * 0.1) * 6, porchFloorY - 8 - (gameState.tick % 20) * 0.6);
+                ctx.fillText('♪', cx - 46 + Math.sin(tick * 0.1) * 6, personY - 2 - (tick % 20) * 0.5);
                 ctx.fillStyle = '#38bdf8';
-                ctx.fillText('♫', cx + 44 + Math.cos(gameState.tick * 0.1) * 6, porchFloorY - 10 - ((gameState.tick + 10) % 20) * 0.6);
+                ctx.fillText('♫', cx + 42 + Math.cos(tick * 0.1) * 6, personY - 4 - ((tick + 10) % 20) * 0.5);
 
-                // Comic Banner Above the Dancing Couple
+                // Comic banner in the sky above the rooftop party
                 ctx.fillStyle = '#0f172a';
-                ctx.fillRect(cx - 108, porchFloorY - 40, 216, 18);
+                ctx.fillRect(cx - 108, 4, 216, 18);
                 ctx.strokeStyle = '#fde047';
                 ctx.lineWidth = 2;
-                ctx.strokeRect(cx - 108, porchFloorY - 40, 216, 18);
+                ctx.strokeRect(cx - 108, 4, 216, 18);
                 ctx.fillStyle = '#fde047';
                 ctx.font = 'bold 8px "Press Start 2P", monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('💃 WHITE HALL PORCH DANCE! ♫', cx, porchFloorY - 28);
+                ctx.fillText('💃 CITY HUB ROOFTOP DANCE! ♫', cx, 16);
             }
         }
 
