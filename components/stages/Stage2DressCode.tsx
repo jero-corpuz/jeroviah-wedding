@@ -11,8 +11,7 @@ export default function Stage2DressCode() {
         <div className="hill-diorama-box">
           <div
             className="hill-action-floating-pill"
-            onClick={replayWindowShopping}
-          >
+            onClick={replayWindowShopping}>
             🛍️ TAP THE SHOP WINDOWS TO GO WINDOW-SHOPPING!
           </div>
           <canvas
@@ -36,14 +35,12 @@ export default function Stage2DressCode() {
             <div className="motif-head">
               <span
                 className="poster-header-tag"
-                style={{ background: "#688073", color: "#fff" }}
-              >
+                style={{ background: "#688073", color: "#fff" }}>
                 👗 STAGE 02 • WEDDING MOTIF
               </span>
               <span
                 className="poster-header-tag"
-                style={{ background: "#6E8AA1", color: "#fff" }}
-              >
+                style={{ background: "#6E8AA1", color: "#fff" }}>
                 DRESS CODE
               </span>
             </div>
@@ -53,22 +50,34 @@ export default function Stage2DressCode() {
 
             <div className="swatch-row">
               <div className="swatch">
-                <span className="swatch-dot" style={{ background: "#96A99B" }} />
+                <span
+                  className="swatch-dot"
+                  style={{ background: "#96A99B" }}
+                />
                 <b>SAGE</b>
                 <small>#96A99B</small>
               </div>
               <div className="swatch">
-                <span className="swatch-dot" style={{ background: "#688073" }} />
+                <span
+                  className="swatch-dot"
+                  style={{ background: "#688073" }}
+                />
                 <b>EUCALYPTUS</b>
                 <small>#688073</small>
               </div>
               <div className="swatch">
-                <span className="swatch-dot" style={{ background: "#6E8AA1" }} />
+                <span
+                  className="swatch-dot"
+                  style={{ background: "#6E8AA1" }}
+                />
                 <b>SLATE BLUE</b>
                 <small>#6E8AA1</small>
               </div>
               <div className="swatch">
-                <span className="swatch-dot" style={{ background: "#98B9D6" }} />
+                <span
+                  className="swatch-dot"
+                  style={{ background: "#98B9D6" }}
+                />
                 <b>DUSTY BLUE</b>
                 <small>#98B9D6</small>
               </div>
@@ -81,13 +90,11 @@ export default function Stage2DressCode() {
               <p>
                 <b>Ladies:</b> floor-length gowns.
                 <br />
-                <b>Gentlemen:</b> full suit or barong with a tie.
+                <b>Gentlemen:</b> full suit or barong.
               </p>
             </div>
             <div className="sign-card attire-card">
-              <span className="attire-tag semi">
-                SEMI-FORMAL • GUESTS
-              </span>
+              <span className="attire-tag semi">SEMI-FORMAL • GUESTS</span>
               <p>
                 <b>Ladies:</b> cocktail or midi dresses.
                 <br />
@@ -114,4 +121,3 @@ export default function Stage2DressCode() {
     </section>
   );
 }
-
