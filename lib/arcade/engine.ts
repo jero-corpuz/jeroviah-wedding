@@ -13,9 +13,10 @@ import {
   drawPixelHeart,
   drawForegroundParallax,
   drawMovingRoad,
-  drawRidingParty
+  drawRidingParty,
+  warmSkyline
 } from './sprites';
-import { renderSkyCanvas } from './sky';
+import { renderSkyCanvas, warmClouds } from './sky';
 import {
   renderSf2SelectMap,
   renderCityShops,
@@ -425,6 +426,36 @@ let edgeHintTimer = null;
             animFrameId = requestAnimationFrame(animateLoop);
         }
 
+        /* Scenery is painted the first time it is drawn, which used to freeze each stage as it scrolled into view.
+           While the browser is idle, draw every stage once (off screen) so it is ready before anyone walks there. */
+        const WARM_STEPS = [
+            warmSkyline,
+            warmClouds,
+            () => { if (gameState.worldProgress < 0.9) renderCityShops(); },
+            () => { if (gameState.worldProgress < 1.9) renderStadium(); },
+            () => { if (gameState.worldProgress < 2.9) renderChurchHill(); },
+            () => { if (gameState.worldProgress < 3.9) renderCityHubRooftop(); },
+            () => {
+                const scratch = document.createElement('canvas');
+                scratch.width = 1200; scratch.height = 300;
+                drawRidingParty(scratch.getContext('2d'), 1200, 300, 1, 72);
+            }
+        ];
+        const hasIdle = typeof window !== 'undefined' && 'requestIdleCallback' in window;
+        const requestIdle = cb => hasIdle ? window.requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 120);
+        const cancelIdle = id => hasIdle ? window.cancelIdleCallback(id) : clearTimeout(id);
+        let warmId = null;
+        function warmScenery(step = 0) {
+            if (warmId !== null) cancelIdle(warmId);
+            warmId = null;
+            if (step >= WARM_STEPS.length) return;
+            warmId = requestIdle(() => {
+                warmId = null;
+                WARM_STEPS[step]();
+                warmScenery(step + 1);
+            });
+        }
+
         function cacheDom() {
             Object.assign($, {
                 sky: document.getElementById('sky-canvas'),
@@ -489,15 +520,23 @@ export function initArcade() {
     animFrameId = requestAnimationFrame(animateLoop);
     // Cached scenery contains pixel-font text: repaint it whenever a web font finishes loading
     if (document.fonts) {
-        boundFontsLoaded = invalidateStaticLayers;
-        document.fonts.ready?.then(() => { invalidateStaticLayers(); renderPortraitsAndDioramas(); });
+        boundFontsLoaded = () => { invalidateStaticLayers(); warmScenery(); };
+        document.fonts.ready?.then(() => {
+            if (!isArcadeRunning) return;
+            invalidateStaticLayers();
+            renderPortraitsAndDioramas();
+            warmScenery();
+        });
         document.fonts.addEventListener?.('loadingdone', boundFontsLoaded);
+    } else {
+        warmScenery();
     }
 }
 
 export function destroyArcade() {
     isArcadeRunning = false;
     if (animFrameId) cancelAnimationFrame(animFrameId);
+    if (warmId !== null) { cancelIdle(warmId); warmId = null; }
     if (countdownInterval) clearInterval(countdownInterval);
     if (wheelInterval) clearInterval(wheelInterval);
     if (boundResize) window.removeEventListener('resize', boundResize);

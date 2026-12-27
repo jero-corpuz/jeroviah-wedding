@@ -12,6 +12,7 @@ import {
   drawPixelPine,
   drawCitySkyline,
   drawPuffyPixelCloud,
+  cloudSprite,
   drawFlappingPixelBird
 } from './sprites';
 
@@ -155,10 +156,20 @@ const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia && win
             return skyCache;
         }
 
+        // Paints the cloud sprites of every palette ahead of time (each time of day has its own set)
+        export function warmClouds() {
+            const scale = window.innerWidth < 680 ? 0.7 : 1;
+            for (const [main, shadow, hi] of Object.values(CLOUD_PALETTES)) {
+                for (const cl of clouds) cloudSprite(Math.round(cl.w * scale / 4) * 4, Math.round(cl.h * scale / 4) * 4, main, shadow, hi);
+            }
+        }
+
         export function renderSkyCanvas() {
             const c = domRefs.sky;
             if (!c) return;
-            const { ctx, W, H } = fitCanvasToBox(c);
+            // The largest canvas on the page and all chunky pixels: one pixel per CSS pixel looks the same on
+            // high-density screens at a quarter of the work, and an opaque canvas is cheaper to composite
+            const { ctx, W, H } = fitCanvasToBox(c, 1, { alpha: false });
             const tick = gameState.tick, dtf = gameState.dtf, wp = gameState.worldProgress;
 
             const sky = skyFor(ctx, Math.max(0, Math.min(TOTAL_STAGES - 1, wp)), H);

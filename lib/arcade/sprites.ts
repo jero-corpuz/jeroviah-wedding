@@ -62,14 +62,19 @@ export interface CustomCanvas extends HTMLCanvasElement {
         export function makeSprite(key, w, h, paint, outlines = ['#0b0b14']) {
             if (SPRITE_CACHE.has(key)) return SPRITE_CACHE.get(key);
             const pad = outlines.length;
-            const c = document.createElement('canvas');
-            c.width = w + pad * 2;
-            c.height = h + pad * 2;
-            const g = c.getContext('2d');
+            // Outlining reads pixels back, which is very slow on a GPU canvas: paint in memory, then copy the result
+            const work = document.createElement('canvas');
+            work.width = w + pad * 2;
+            work.height = h + pad * 2;
+            const g = work.getContext('2d', { willReadFrequently: true });
             const R = (x, y, ww, hh, col) => { g.fillStyle = col; g.fillRect(x + pad, y + pad, ww, hh); };
             const P = (x, y, col) => R(x, y, 1, 1, col);
             paint(R, P);
-            outlines.forEach(col => outlinePass(g, c.width, c.height, col));
+            outlines.forEach(col => outlinePass(g, work.width, work.height, col));
+            const c = document.createElement('canvas');
+            c.width = work.width;
+            c.height = work.height;
+            c.getContext('2d').drawImage(work, 0, 0);
             c.pad = pad;
             c.bodyW = w;
             SPRITE_CACHE.set(key, c);
@@ -475,17 +480,17 @@ export interface CustomCanvas extends HTMLCanvasElement {
             if (typeof ResizeObserver !== 'undefined') layoutObserver = new ResizeObserver(invalidateLayout);
         }
 
-        // Sizes a canvas's backing store to its CSS box × devicePixelRatio and returns CSS-pixel dims
-        export function fitCanvasToBox(canvas) {
+        // Sizes a canvas's backing store to its CSS box × devicePixelRatio (up to maxDpr) and returns CSS-pixel dims
+        export function fitCanvasToBox(canvas, maxDpr = 2, opts = undefined) {
             let box = CANVAS_BOX.get(canvas);
             if (!box) {
-                box = { ctx: canvas.getContext('2d'), W: 1, H: 1, sx: 1, sy: 1, epoch: -1 };
+                box = { ctx: canvas.getContext('2d', opts), W: 1, H: 1, sx: 1, sy: 1, epoch: -1 };
                 CANVAS_BOX.set(canvas, box);
                 if (layoutObserver) layoutObserver.observe(canvas);
             }
             if (box.epoch !== layoutEpoch) {
                 box.epoch = layoutEpoch;
-                const dpr = Math.min(2, window.devicePixelRatio || 1);
+                const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
                 const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
                 const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
                 if (canvas.width !== bw || canvas.height !== bh) {
@@ -839,6 +844,11 @@ export interface CustomCanvas extends HTMLCanvasElement {
             c.body = body;
             SPRITE_CACHE.set(key, c);
             return c;
+        }
+
+        // Paints every tower ahead of time so the city doesn't stutter as it first rises
+        export function warmSkyline() {
+            for (let i = 0; i < SKYLINE.length; i++) { skylineTower(i, true); skylineTower(i, false); }
         }
 
         export function drawCitySkyline(ctx, W, H, amt, far) {
