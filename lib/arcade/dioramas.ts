@@ -123,9 +123,9 @@ function lampGlow(ctx, x, y, r, col, alpha) {
         }
 
         export function redrawSf2BigPortraits() {
-            const partnerIdx = gameState.sf2SelectedIndex === 1 ? 0 : 1;
-            drawSf2Big(document.getElementById('sf2LeftBigCanvas'), gameState.sf2SelectedIndex);
-            drawSf2Big(document.getElementById('sf2RightBigCanvas'), partnerIdx);
+            const [p1, p2] = shownSf2Fighters();
+            drawSf2Big(document.getElementById('sf2LeftBigCanvas'), p1);
+            drawSf2Big(document.getElementById('sf2RightBigCanvas'), p2);
         }
 
         // Head-and-shoulders crop of a 32 x 41 sprite at a whole-pixel scale (HUD avatars)
@@ -255,10 +255,11 @@ function lampGlow(ctx, x, y, r, col, alpha) {
             ctx.textAlign = 'center';
 
             // Render Flag Boxes & Labels on the Map
+            const shown = shownSf2Fighters();
             SF2_ROSTER_DATA.forEach((hero, i) => {
                 const hx = Math.round(hero.mapX * W);
                 const hy = Math.round(hero.mapY * H);
-                const isSelected = (i === gameState.sf2SelectedIndex);
+                const isSelected = shown.includes(i);
 
                 // Flag pole & flag rectangle
                 ctx.fillStyle = '#000000';
@@ -285,72 +286,97 @@ function lampGlow(ctx, x, y, r, col, alpha) {
             });
         }
 
-        export function previewSf2Character(idx, clicked) {
-            gameState.sf2SelectedIndex = idx;
-            const hero = SF2_ROSTER_DATA[idx];
-            if (!hero) return;
-
-            if (clicked && !isSfxEnabled()) toggleAudio(true);
-            playSfx(clicked ? (idx >= 2 && idx <= 4 ? 'bark' : 'powerup') : 'blip');
-
-            // Update 1P active cursor highlight on the 6 grid cells
-            document.querySelectorAll('.sf2-cell').forEach(cell => {
-                const cIdx = Number(cell.getAttribute('data-char-idx'));
-                cell.classList.toggle('active-1p', cIdx === idx);
-                // Keep 2P cursor on Viah (or Jero when Viah is 1P preview)
-                cell.classList.toggle('active-2p', idx === 1 ? cIdx === 0 : cIdx === 1);
-            });
-
-            // Update Left 1P Big Preview Box with the Hovered/Clicked Hero or Dog
-            document.getElementById('sf2LeftTag').textContent = hero.tag;
-            document.getElementById('sf2LeftName').textContent = hero.name;
-            document.getElementById('sf2LeftRole').textContent = hero.role;
-            const leftHome = document.getElementById('sf2LeftHome');
-            if (leftHome) leftHome.textContent = `📍 FROM ${hero.home}`;
-            document.getElementById('sf2LeftBio').textContent = hero.bio;
-            document.getElementById('sf2LeftStatName').textContent = hero.statName;
-            document.getElementById('sf2LeftStatVal').textContent = hero.statVal;
-            const leftBar = document.getElementById('sf2LeftStatBar');
-            if (leftBar) {
-                leftBar.style.width = hero.statPct + '%';
-                leftBar.style.background = hero.statCol;
-            }
-
-            const leftCanvas = document.getElementById('sf2LeftBigCanvas');
-            if (leftCanvas) drawSf2Big(leftCanvas, idx);
-
-            // Update Right 2P Preview Box (shows Viah normally, or Jero if Viah is being previewed on Left)
-            const partnerIdx = (idx === 1) ? 0 : 1;
-            const partner = SF2_ROSTER_DATA[partnerIdx];
-            document.getElementById('sf2RightTag').textContent = partner.tag + ' (LOCKED)';
-            document.getElementById('sf2RightName').textContent = partner.name;
-            document.getElementById('sf2RightRole').textContent = partner.role;
-            const rightHome = document.getElementById('sf2RightHome');
-            if (rightHome) rightHome.textContent = `📍 FROM ${partner.home}`;
-            document.getElementById('sf2RightBio').textContent = partner.bio;
-            document.getElementById('sf2RightStatName').textContent = partner.statName;
-            document.getElementById('sf2RightStatVal').textContent = partner.statVal;
-            const rightCanvas = document.getElementById('sf2RightBigCanvas');
-            if (rightCanvas) drawSf2Big(rightCanvas, partnerIdx);
-
-            // Update Preview Banner & Trigger Street Animation if Clicked
-            const banner = document.getElementById('sf2PreviewBanner');
-            if (banner) {
-                banner.textContent = hero.lockMsg;
-                banner.style.color = clicked ? '#4ade80' : '#fde047';
-            }
-
-            if (clicked) {
-                if (idx >= 2 && idx <= 4) {
-                    tossDogTreat(`🐾 ${hero.name} PREVIEW! (${hero.role})`);
-                } else {
-                    triggerLoveCombo(`${hero.name}: ${hero.statName} MAX!`);
-                }
-            }
+        // Fighters on screen: the two picks, with a hovered tile standing in for the player who is picking.
+        // Player 1 taking Player 2's fighter swaps the pair, so the same fighter is never shown twice.
+        function shownSf2Fighters() {
+            const [p1, p2] = gameState.sf2Picks;
+            const hover = gameState.sf2HoverIndex;
+            if (hover === null) return [p1, p2];
+            if (gameState.sf2PickSlot === 0) return [hover, hover === p2 ? p1 : p2];
+            return [p1, hover === p1 ? p2 : hover];
         }
 
-        export function triggerPreviewAction() {
-            previewSf2Character(gameState.sf2SelectedIndex, true);
+        function fillSf2Panel(side, idx) {
+            const hero = SF2_ROSTER_DATA[idx];
+            const set = (part, text) => {
+                const el = document.getElementById(`sf2${side}${part}`);
+                if (el) el.textContent = text;
+            };
+            set('Name', hero.name);
+            set('Role', hero.role);
+            set('Home', `📍 FROM ${hero.home}`);
+            set('Bio', hero.bio);
+            set('StatName', hero.statName);
+            set('StatVal', hero.statVal);
+            const bar = document.getElementById(`sf2${side}StatBar`);
+            if (bar) {
+                bar.style.width = hero.statPct + '%';
+                bar.style.background = hero.statCol;
+            }
+            drawSf2Big(document.getElementById(`sf2${side}BigCanvas`), idx);
+        }
+
+        function renderSf2Fighters() {
+            const [p1, p2] = shownSf2Fighters();
+            document.querySelectorAll('.sf2-cell').forEach(cell => {
+                const cIdx = Number(cell.getAttribute('data-char-idx'));
+                cell.classList.toggle('active-1p', cIdx === p1);
+                cell.classList.toggle('active-2p', cIdx === p2);
+            });
+            document.querySelectorAll('.sf2-side-preview').forEach(panel => {
+                const slot = panel.classList.contains('p2-side') ? 1 : 0;
+                panel.classList.toggle('is-picking', slot === gameState.sf2PickSlot);
+            });
+            fillSf2Panel('Left', p1);
+            fillSf2Panel('Right', p2);
+        }
+
+        function setSf2Banner(text, color) {
+            const banner = document.getElementById('sf2PreviewBanner');
+            if (!banner) return;
+            banner.textContent = text;
+            banner.style.color = color;
+        }
+
+        function cheerSf2Fighter(idx) {
+            const hero = SF2_ROSTER_DATA[idx];
+            if (idx >= 2 && idx <= 4) tossDogTreat(`🐾 ${hero.name}! (${hero.role})`);
+            else triggerLoveCombo(`${hero.name}: ${hero.statName} MAX!`);
+        }
+
+        // Hovering a tile previews it for the player who is picking; null goes back to the actual picks
+        export function hoverSf2Character(idx) {
+            gameState.sf2HoverIndex = idx;
+            if (idx !== null) playSfx('blip');
+            renderSf2Fighters();
+        }
+
+        // Each click fills the current slot, then hands the turn to the other player
+        export function pickSf2Character(idx) {
+            const slot = gameState.sf2PickSlot;
+            const hero = SF2_ROSTER_DATA[idx];
+            const [p1, p2] = gameState.sf2Picks;
+            if (slot === 1 && idx === p1) {
+                playSfx('blip');
+                setSf2Banner(`${hero.name} IS ALREADY PLAYER 1! PICK SOMEONE ELSE FOR PLAYER 2`, '#fde047');
+                return;
+            }
+            gameState.sf2Picks = slot === 0 ? [idx, idx === p2 ? p1 : p2] : [p1, idx];
+            gameState.sf2PickSlot = slot === 0 ? 1 : 0;
+            gameState.sf2HoverIndex = null;
+            renderSf2Fighters();
+            setSf2Banner(
+                slot === 0
+                    ? `✅ ${hero.name} IS PLAYER 1! NOW PICK PLAYER 2`
+                    : `✅ ${hero.name} IS PLAYER 2! READY TO WALK THE STREET`,
+                '#4ade80'
+            );
+            cheerSf2Fighter(idx);
+        }
+
+        // Clicking a big portrait plays that fighter's move without using up a pick
+        export function triggerPreviewAction(slot) {
+            cheerSf2Fighter(gameState.sf2Picks[slot]);
         }
 
         export function replayRooftopDance() {
@@ -1567,5 +1593,5 @@ function lampGlow(ctx, x, y, r, col, alpha) {
                 const cellCanvas = document.getElementById(`sf2CellCanvas${i}`);
                 if (cellCanvas) drawCharacterOnCanvas(cellCanvas.getContext('2d'), cellCanvas.width, cellCanvas.height, i, false);
             }
-            previewSf2Character(gameState.sf2SelectedIndex, false);
+            renderSf2Fighters();
         }

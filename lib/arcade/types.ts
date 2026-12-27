@@ -1,7 +1,6 @@
 export interface HeroData {
   id: string;
   name: string;
-  tag: string;
   role: string;
   bio: string;
   statName: string;
@@ -13,7 +12,6 @@ export interface HeroData {
   mapX: number;
   mapY: number;
   flagCol: string;
-  lockMsg: string;
 }
 
 export interface EntourageGroup {

@@ -21,6 +21,7 @@ interface Stage7RsvpProps {
 
 const VALID_CLANS = new Set(["Team Jero", "Team Viah", "Both Players"]);
 const MIN_QUERY_LENGTH = 3;
+const ROLL_RESUME_MS = 2500;   // idle time before the credits start rolling again
 
 interface PartyMemberOption {
   name: string;
@@ -136,6 +137,7 @@ export default function Stage7Rsvp({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [rollCycle, setRollCycle] = useState(0);
   const stageRef = useRef<HTMLElement | null>(null);
+  const rollPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -434,7 +436,83 @@ export default function Stage7Rsvp({
     (sum, p) => (p.attendance === "regrets" ? sum : sum + 1 + (p.guestCount ?? 0)),
     0
   );
-  const rollDuration = `${Math.max(26, 16 + roster.length * 5)}s`;
+  const rollSeconds = Math.max(26, 16 + roster.length * 5);
+
+  // The credits roll by themselves, but it is a real scroll area: guests can scroll it freely,
+  // and the roll carries on from wherever they left it once they have been idle for a moment.
+  useEffect(() => {
+    const panel = rollPanelRef.current;
+    const half = panel?.querySelector<HTMLElement>(".credit-half");
+    if (!panel || !half) return;
+    panel.scrollTop = 0;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const canHover = window.matchMedia("(hover: hover)").matches;
+    let pos = 0;
+    let last = 0;
+    let frame = 0;
+    let touching = false;
+    let resumeAt = 0;
+
+    const holdRoll = () => {
+      resumeAt = performance.now() + ROLL_RESUME_MS;
+    };
+    const onScroll = () => {
+      // Anything beyond our own sub-pixel steps came from the guest (wheel, touch, keys, scrollbar)
+      if (Math.abs(panel.scrollTop - pos) > 2) {
+        pos = panel.scrollTop;
+        holdRoll();
+      }
+    };
+    const onTouchStart = () => {
+      touching = true;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      touching = e.touches.length > 0;
+      holdRoll();
+    };
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const dt = Math.min(100, now - last);
+      last = now;
+      if (
+        touching ||
+        now < resumeAt ||
+        (canHover && panel.matches(":hover")) ||
+        panel.matches(":focus-visible")
+      ) {
+        return;
+      }
+      const loop = half.offsetHeight;
+      pos += (loop / (rollSeconds * 1000)) * dt;
+      if (pos >= loop) pos -= loop; // the second half is a copy, so this jump is invisible
+      panel.scrollTop = pos;
+    };
+
+    // Only roll while the credits are on screen
+    const observer = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(frame);
+      if (entry.isIntersecting) {
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+    });
+    observer.observe(panel);
+    panel.addEventListener("scroll", onScroll, { passive: true });
+    panel.addEventListener("wheel", holdRoll, { passive: true });
+    panel.addEventListener("touchstart", onTouchStart, { passive: true });
+    panel.addEventListener("touchend", onTouchEnd, { passive: true });
+    panel.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      panel.removeEventListener("scroll", onScroll);
+      panel.removeEventListener("wheel", holdRoll);
+      panel.removeEventListener("touchstart", onTouchStart);
+      panel.removeEventListener("touchend", onTouchEnd);
+      panel.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [rollCycle, rollSeconds]);
 
   const renderHalf = (hidden: boolean) => (
     <div className="credit-half" aria-hidden={hidden ? "true" : undefined}>
@@ -823,6 +901,7 @@ export default function Stage7Rsvp({
                     id="guestEmail"
                     type="email"
                     required
+                    maxLength={254}
                     autoComplete="email"
                     placeholder="player3@arcade.com"
                     className="brawler-input"
@@ -903,15 +982,16 @@ export default function Stage7Rsvp({
 
           {/* RIGHT: ROLLING CREDITS OF EVERYONE WHO RSVP'D */}
           <div
-            className="credits-roll-panel"
+            ref={rollPanelRef}
+            className="credits-roll-panel custom-scroll"
+            role="region"
             tabIndex={0}
-            aria-label="RSVP credits — hover or focus to pause"
+            aria-label="RSVP credits — scroll to browse"
           >
             <div
               key={rollCycle}
               id="creditsRoll"
               className="credits-roll"
-              style={{ "--roll-dur": rollDuration } as React.CSSProperties}
             >
               {renderHalf(false)}
               {renderHalf(true)}

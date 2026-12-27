@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { walkToStage, enterStreetFromSelect, triggerFighterMove } from "@/lib/arcade/actions";
-import { previewSf2Character, triggerPreviewAction } from "@/lib/arcade/dioramas";
+import { walkToStage, enterStreetFromSelect } from "@/lib/arcade/actions";
+import { hoverSf2Character, pickSf2Character, triggerPreviewAction } from "@/lib/arcade/dioramas";
 
 interface Stage1SelectProps {
   onOpenComicModal?: () => void;
@@ -49,8 +49,8 @@ export default function Stage1Select({ onOpenComicModal }: Stage1SelectProps) {
 
         {/* Main Full-Screen SF2 3-Column Player Select Arena */}
         <div className="sf2-arena-grid">
-          {/* LEFT SIDE: 1P (ACTIVE PREVIEW SLOT) */}
-          <div className="sf2-side-preview p1-side">
+          {/* LEFT SIDE: 1P (FIRST PICK) */}
+          <div className="sf2-side-preview p1-side is-picking">
             <div id="sf2LeftTag" className="sf2-player-tag p1">
               1P
             </div>
@@ -59,7 +59,7 @@ export default function Stage1Select({ onOpenComicModal }: Stage1SelectProps) {
             </div>
             <div
               className="sf2-big-portrait-box"
-              onClick={triggerPreviewAction}
+              onClick={() => triggerPreviewAction(0)}
               style={{ cursor: "pointer" }}
               title="Click to preview character animation!"
             >
@@ -122,16 +122,16 @@ export default function Stage1Select({ onOpenComicModal }: Stage1SelectProps) {
                 textAlign: "center",
               }}
             >
-              👆 HOVER OR CLICK ANY HERO OR DOG TO PREVIEW! (ROSTER LOCKED FOR FEB 12, 2027)
+              👆 CLICK A HERO OR DOG FOR PLAYER 1, THEN ONE FOR PLAYER 2!
             </div>
 
             {/* 2x3 Street Fighter II Portrait Grid */}
-            <div className="sf2-roster-grid">
+            <div className="sf2-roster-grid" onMouseLeave={() => hoverSf2Character(null)}>
               <div
                 className="sf2-cell active-1p"
                 data-char-idx="0"
-                onMouseEnter={() => previewSf2Character(0, false)}
-                onClick={() => previewSf2Character(0, true)}
+                onMouseEnter={() => hoverSf2Character(0)}
+                onClick={() => pickSf2Character(0)}
               >
                 <canvas
                   id="sf2CellCanvas0"
@@ -139,13 +139,13 @@ export default function Stage1Select({ onOpenComicModal }: Stage1SelectProps) {
                   height="104"
                   className="pixel-canvas"
                 />
-                <span className="sf2-cell-label">JERO (1P)</span>
+                <span className="sf2-cell-label">JERO</span>
               </div>
               <div
                 className="sf2-cell active-2p"
                 data-char-idx="1"
-                onMouseEnter={() => previewSf2Character(1, false)}
-                onClick={() => previewSf2Character(1, true)}
+                onMouseEnter={() => hoverSf2Character(1)}
+                onClick={() => pickSf2Character(1)}
               >
                 <canvas
                   id="sf2CellCanvas1"
@@ -153,13 +153,13 @@ export default function Stage1Select({ onOpenComicModal }: Stage1SelectProps) {
                   height="104"
                   className="pixel-canvas"
                 />
-                <span className="sf2-cell-label">VIAH (2P)</span>
+                <span className="sf2-cell-label">VIAH</span>
               </div>
               <div
                 className="sf2-cell"
                 data-char-idx="2"
-                onMouseEnter={() => previewSf2Character(2, false)}
-                onClick={() => previewSf2Character(2, true)}
+                onMouseEnter={() => hoverSf2Character(2)}
+                onClick={() => pickSf2Character(2)}
               >
                 <canvas
                   id="sf2CellCanvas2"
@@ -172,8 +172,8 @@ export default function Stage1Select({ onOpenComicModal }: Stage1SelectProps) {
               <div
                 className="sf2-cell"
                 data-char-idx="3"
-                onMouseEnter={() => previewSf2Character(3, false)}
-                onClick={() => previewSf2Character(3, true)}
+                onMouseEnter={() => hoverSf2Character(3)}
+                onClick={() => pickSf2Character(3)}
               >
                 <canvas
                   id="sf2CellCanvas3"
@@ -186,8 +186,8 @@ export default function Stage1Select({ onOpenComicModal }: Stage1SelectProps) {
               <div
                 className="sf2-cell"
                 data-char-idx="4"
-                onMouseEnter={() => previewSf2Character(4, false)}
-                onClick={() => previewSf2Character(4, true)}
+                onMouseEnter={() => hoverSf2Character(4)}
+                onClick={() => pickSf2Character(4)}
               >
                 <canvas
                   id="sf2CellCanvas4"
@@ -200,8 +200,8 @@ export default function Stage1Select({ onOpenComicModal }: Stage1SelectProps) {
               <div
                 className="sf2-cell"
                 data-char-idx="5"
-                onMouseEnter={() => previewSf2Character(5, false)}
-                onClick={() => previewSf2Character(5, true)}
+                onMouseEnter={() => hoverSf2Character(5)}
+                onClick={() => pickSf2Character(5)}
               >
                 <canvas
                   id="sf2CellCanvas5"
@@ -224,7 +224,7 @@ export default function Stage1Select({ onOpenComicModal }: Stage1SelectProps) {
             </button>
           </div>
 
-          {/* RIGHT SIDE: 2P (CO-OP PARTNER PREVIEW SLOT) */}
+          {/* RIGHT SIDE: 2P (SECOND PICK) */}
           <div className="sf2-side-preview p2-side">
             <div id="sf2RightTag" className="sf2-player-tag p2">
               2P
@@ -234,9 +234,9 @@ export default function Stage1Select({ onOpenComicModal }: Stage1SelectProps) {
             </div>
             <div
               className="sf2-big-portrait-box"
-              onClick={() => triggerFighterMove("viah")}
+              onClick={() => triggerPreviewAction(1)}
               style={{ cursor: "pointer" }}
-              title="Click to preview Viah!"
+              title="Click to preview character animation!"
             >
               <canvas
                 id="sf2RightBigCanvas"

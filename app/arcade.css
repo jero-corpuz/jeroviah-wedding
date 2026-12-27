@@ -1820,14 +1820,14 @@
         .credits-roll-panel {
             position: relative;
             min-height: 0;
-            overflow: hidden;
+            overflow-x: hidden;
+            overflow-y: auto;
             outline: none;
             -webkit-mask-image: linear-gradient(transparent 0%, #000 14%, #000 86%, transparent 100%);
             mask-image: linear-gradient(transparent 0%, #000 14%, #000 86%, transparent 100%);
         }
-        .credits-roll { text-align: center; animation: creditsRoll var(--roll-dur, 40s) linear infinite; will-change: transform; }
-        .credits-roll-panel:hover .credits-roll, .credits-roll-panel:focus .credits-roll { animation-play-state: paused; }
-        @keyframes creditsRoll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+        .credits-roll-panel:focus-visible { outline: 2px solid #fde047; outline-offset: -2px; }
+        .credits-roll { text-align: center; }   /* rolled by Stage7Rsvp via scrollTop, so guests can scroll it too */
         .credit-half { padding: 40% 8px 30%; }
         .credit-block, .credit-entry { margin-bottom: 38px; }
         .credit-role { font-family: var(--font-arcade); font-size: 10px; color: #94a3b8; letter-spacing: 0.14em; line-height: 1.6; margin-bottom: 8px; }
@@ -1865,8 +1865,7 @@
             .ceremony-time { font-size: 15px; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .credits-roll { animation: none; }
-            .credits-roll-panel { overflow-y: auto; -webkit-mask-image: none; mask-image: none; }
+            .credits-roll-panel { -webkit-mask-image: none; mask-image: none; }
             .credit-half[aria-hidden="true"] { display: none; }
             .credit-half { padding-top: 10px; }
         }
@@ -2334,4 +2333,25 @@
             .sf2-big-portrait-box { flex-shrink: 0; }
             .sf2-bio-card { flex: 1 1 auto; display: flex; flex-direction: column; }
             .sf2-bio-card .stat-line { margin-top: auto; padding-top: 4px; }
+        }
+
+        /* Stacked Player Select: the two selected fighters lead, the quest map closes the arena */
+        @media (max-width: 1024px) {
+            .sf2-center-col { display: contents; }
+            .sf2-center-col > * { grid-column: 1 / -1; justify-self: center; order: 1; }
+            .sf2-center-col > .sf2-map-frame { order: 2; }
+        }
+
+        /* Glow on the Player Select card that the next pick will fill */
+        .sf2-side-preview.p1-side.is-picking { box-shadow: 6px 6px 0 #000, 0 0 16px rgba(239, 68, 68, 0.9); }
+        .sf2-side-preview.p2-side.is-picking { box-shadow: 6px 6px 0 #000, 0 0 16px rgba(56, 189, 248, 0.9); }
+
+        /* Phones: no bottom control bar; the boards take over most of the street's height.
+           Stage chips, swipes and the settings menu cover the same actions. */
+        @media (max-width: 680px) {
+            :root {
+                --street-h: calc(var(--vh) * 6);
+                --floor-h: calc(var(--vh) * 10);
+            }
+            .floor-hud-controls { display: none; }
         }

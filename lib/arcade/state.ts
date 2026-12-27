@@ -24,7 +24,9 @@ export interface GameState {
   churchKissBoostTimer: number;
   crowdWaveTimer: number;
   shopSparkleTimer: number;
-  sf2SelectedIndex: number;
+  sf2Picks: [number, number];   // roster index picked for Player 1 and Player 2
+  sf2PickSlot: 0 | 1;           // whose turn it is to pick
+  sf2HoverIndex: number | null; // roster tile being previewed in the picking slot
   galleryPixelCrtMode: boolean;
   currentLightboxIndex: number;
   combatPopups: CombatPopup[];
@@ -57,7 +59,9 @@ export const gameState: GameState = {
   churchKissBoostTimer: 0,
   crowdWaveTimer: 0,
   shopSparkleTimer: 0,
-  sf2SelectedIndex: 0,
+  sf2Picks: [0, 1],
+  sf2PickSlot: 0,
+  sf2HoverIndex: null,
   galleryPixelCrtMode: true,
   currentLightboxIndex: 0,
   combatPopups: [
