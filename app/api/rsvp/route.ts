@@ -3,8 +3,18 @@ import path from "node:path";
 import {
   normalizeSheetUrl,
   parseMasterlistPayload,
-  RsvpSubmissionPayload,
 } from "@/lib/arcade/masterlist";
+import {
+  buildSubmission,
+  findParty,
+  isRateLimited,
+  MAX_BODY_BYTES,
+  parseRsvpRequest,
+} from "@/lib/arcade/rsvpValidation";
+import { MasterlistGuest } from "@/lib/arcade/types";
+
+const LIST_ERROR = "The guest list is unavailable right now. Please try again in a moment.";
+const SAVE_ERROR = "Your RSVP could not be saved. Please try again in a moment.";
 
 function stripOuterQuotes(value: string): string {
   return value.trim().replace(/^["']|["']$/g, "").trim();
@@ -34,49 +44,47 @@ function getServerRsvpSubmitUrl(): string {
   return "";
 }
 
+// Setup details go to the server log only; guests get a generic message
+async function loadMasterlistText(): Promise<string> {
+  const targetUrl = getServerMasterlistUrl();
+  if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+    return readFile(path.join(process.cwd(), "public", "masterlist.json"), "utf8");
+  }
+  const res = await fetch(targetUrl, {
+    cache: "no-store",
+    redirect: "follow",
+    headers: {
+      Accept: "application/json, text/plain, */*",
+    },
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!res.ok) {
+    throw new Error(
+      res.status === 404
+        ? "Apps Script URL returned HTTP 404. Update MASTERLIST_URL & RSVP_SUBMIT_URL in Netlify Environment Variables to your active /exec URL and redeploy."
+        : res.status === 401 || res.status === 403
+          ? "Apps Script denied access. Deploy with 'Execute as: Me' and 'Who has access: Anyone'."
+          : `Failed to fetch masterlist (HTTP ${res.status})`
+    );
+  }
+  return res.text();
+}
+
+// Names only change when the couple edits the sheet, so RSVP checks may reuse a recent copy
+const GUEST_CACHE_MS = 60_000;
+let guestCache: { guests: MasterlistGuest[]; at: number } | null = null;
+
+function rememberGuests(guests: MasterlistGuest[]) {
+  if (guests.length > 0) guestCache = { guests, at: Date.now() };
+}
+
 export async function GET(request: Request) {
   // Access request.url so Next.js 16 Cache Components treats this route as dynamic request-time.
   const { searchParams } = new URL(request.url);
   const queryFilter = searchParams.get("q")?.trim().toLowerCase() || "";
 
   try {
-    const targetUrl = getServerMasterlistUrl();
-    let rawText = "";
-
-    if (targetUrl && /^https?:\/\//i.test(targetUrl)) {
-      const res = await fetch(targetUrl, {
-        cache: "no-store",
-        redirect: "follow",
-        headers: {
-          Accept: "application/json, text/plain, */*",
-        },
-        signal: AbortSignal.timeout(9000),
-      });
-      if (!res.ok) {
-        const hint =
-          res.status === 404
-            ? "Apps Script URL returned HTTP 404. Update MASTERLIST_URL & RSVP_SUBMIT_URL in Netlify Environment Variables to your active /exec URL and redeploy."
-            : res.status === 401 || res.status === 403
-              ? "Apps Script denied access. Deploy with 'Execute as: Me' and 'Who has access: Anyone'."
-              : `Failed to fetch masterlist (HTTP ${res.status})`;
-        return Response.json({ error: hint }, { status: 502 });
-      }
-      rawText = await res.text();
-    } else {
-      const fallbackPath = path.join(process.cwd(), "public", "masterlist.json");
-      try {
-        rawText = await readFile(fallbackPath, "utf8");
-      } catch {
-        return Response.json(
-          {
-            error:
-              "MASTERLIST_URL is not configured (and fallback masterlist.json was unavailable). Set MASTERLIST_URL & RSVP_SUBMIT_URL in Netlify Environment Variables and redeploy.",
-          },
-          { status: 500 }
-        );
-      }
-    }
-
+    const rawText = await loadMasterlistText();
     const {
       guests: parsed,
       messages: parsedMessages,
@@ -86,14 +94,11 @@ export async function GET(request: Request) {
       parsed.length === 0 &&
       /"data"\s*:\s*\[\s*\{[^}]*""\s*:/.test(rawText)
     ) {
-      return Response.json(
-        {
-          error:
-            "Apps Script returned rows with empty \"\" column keys. Ensure headers are in Row 1 (or update doGet(e) to locate the header row).",
-        },
-        { status: 502 }
+      throw new Error(
+        'Apps Script returned rows with empty "" column keys. Ensure headers are in Row 1 (or update doGet(e) to locate the header row).'
       );
     }
+    rememberGuests(parsed);
     // Strip any email field so personal contact details are never exposed to the browser
     const sanitized = parsed.map(({ email: _email, ...rest }) => {
       void _email;
@@ -129,42 +134,75 @@ export async function GET(request: Request) {
       }
     );
   } catch (err) {
-    return Response.json(
-      {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Could not load guest masterlist.",
-      },
-      { status: 500 }
-    );
+    console.error("[rsvp] guest list failed:", err);
+    return Response.json({ error: LIST_ERROR }, { status: 502 });
   }
+}
+
+function reject(error: string, status: number) {
+  return Response.json({ error }, { status });
 }
 
 export async function POST(request: Request) {
   try {
-    const payload = (await request.json()) as RsvpSubmissionPayload;
-    const primaryGuestName = (payload?.guest_name || payload?.name || "").trim();
-    if (!payload || !primaryGuestName) {
-      return Response.json(
-        { error: "Invalid RSVP payload." },
-        { status: 400 }
-      );
+    // Only this site's own form may post: other sites are refused, and requiring JSON
+    // makes browsers ask for cross-site permission that is never granted.
+    if (
+      request.headers.get("sec-fetch-site") === "cross-site" ||
+      !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")
+    ) {
+      return reject("RSVPs can only be sent from the wedding website.", 403);
     }
 
-    const upstreamPayload: RsvpSubmissionPayload = {
-      ...payload,
-      action: "update_status",
-      name: primaryGuestName,
-      guest_name: primaryGuestName,
-    };
+    const ip =
+      request.headers.get("x-nf-client-connection-ip") ||
+      request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+      "unknown";
+    if (isRateLimited(ip)) {
+      return reject("Too many RSVPs from this connection. Please try again in 10 minutes.", 429);
+    }
+
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+      return reject("RSVP is too large.", 413);
+    }
+    const bodyText = await request.text();
+    if (new TextEncoder().encode(bodyText).length > MAX_BODY_BYTES) {
+      return reject("RSVP is too large.", 413);
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse(bodyText);
+    } catch {
+      return reject("Invalid RSVP.", 400);
+    }
+
+    const rsvp = parseRsvpRequest(body);
+    if ("error" in rsvp) return reject(rsvp.error, 400);
+
+    // The guest must be on the masterlist, and may only answer for their own party
+    const cached =
+      guestCache && Date.now() - guestCache.at < GUEST_CACHE_MS ? guestCache.guests : null;
+    let party = cached ? findParty(rsvp, cached) : null;
+    let submission = party ? buildSubmission(rsvp, party) : null;
+    if (!submission) {
+      let guests: MasterlistGuest[];
+      try {
+        guests = parseMasterlistPayload(await loadMasterlistText()).guests;
+      } catch (err) {
+        console.error("[rsvp] guest list failed:", err);
+        return reject(LIST_ERROR, 502);
+      }
+      rememberGuests(guests);
+      party = findParty(rsvp, guests);
+      if (!party) return reject("That name is not on the guest list.", 403);
+      submission = buildSubmission(rsvp, party);
+      if (!submission) {
+        return reject("You can only confirm guests in your own party.", 403);
+      }
+    }
 
     const submitUrl = getServerRsvpSubmitUrl();
-    const isTestEmail = upstreamPayload.email
-      ?.trim()
-      .toLowerCase()
-      .endsWith("@example.com");
-
+    const isTestEmail = submission.email.toLowerCase().endsWith("@example.com");
     if (!submitUrl || isTestEmail) {
       return Response.json({ ok: true, mode: "local" });
     }
@@ -173,80 +211,49 @@ export async function POST(request: Request) {
     // Apps Script doPost(e) works whether it reads e.postData.contents or e.parameter.
     const upstreamUrl = new URL(submitUrl);
     upstreamUrl.searchParams.set("action", "update_status");
-    upstreamUrl.searchParams.set("guest_name", primaryGuestName);
-    upstreamUrl.searchParams.set("name", primaryGuestName);
-    if (upstreamPayload.party_id) {
-      upstreamUrl.searchParams.set("party_id", upstreamPayload.party_id);
+    upstreamUrl.searchParams.set("guest_name", submission.name);
+    upstreamUrl.searchParams.set("name", submission.name);
+    if (submission.party_id) {
+      upstreamUrl.searchParams.set("party_id", submission.party_id);
     }
-    if (upstreamPayload.main_contact) {
-      upstreamUrl.searchParams.set("main_contact", upstreamPayload.main_contact);
+    if (submission.main_contact) {
+      upstreamUrl.searchParams.set("main_contact", submission.main_contact);
     }
-    if (upstreamPayload.status) {
-      upstreamUrl.searchParams.set("status", upstreamPayload.status);
-    }
+    upstreamUrl.searchParams.set("status", submission.status);
 
     const upstream = await fetch(upstreamUrl.toString(), {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(upstreamPayload),
+      body: JSON.stringify(submission),
       redirect: "follow",
       signal: AbortSignal.timeout(9000),
     });
+    const upstreamText = (await upstream.text()).trim();
 
-    const upstreamText = await upstream.text();
-    const trimmed = upstreamText.trim();
-
-    if (/^\s*(<!doctype|<html)/i.test(trimmed)) {
-      const missingDoPost = /Script function not found:\s*doPost/i.test(trimmed);
-      return Response.json(
-        {
-          error: missingDoPost
-            ? "Google Apps Script is missing doPost(e) or needs a New Version deployment."
-            : "Google Apps Script returned an HTML/login page on POST. Deploy as 'Execute as: Me' and 'Who has access: Anyone'.",
-        },
-        { status: 502 }
+    if (/^(<!doctype|<html)/i.test(upstreamText)) {
+      throw new Error(
+        /Script function not found:\s*doPost/i.test(upstreamText)
+          ? "Google Apps Script is missing doPost(e) or needs a New Version deployment."
+          : "Google Apps Script returned an HTML/login page on POST. Deploy as 'Execute as: Me' and 'Who has access: Anyone'."
       );
     }
-
-    let upstreamJson: Record<string, unknown> | null = null;
-    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-      try {
-        const parsed = JSON.parse(trimmed) as unknown;
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          upstreamJson = parsed as Record<string, unknown>;
-        }
-      } catch {
-        // Non-JSON text handled below
-      }
-    }
-
     if (!upstream.ok) {
-      const upstreamErr =
-        (upstreamJson &&
-          String(upstreamJson.error ?? upstreamJson.message ?? "").trim()) ||
-        `Failed to submit RSVP (HTTP ${upstream.status})`;
-      return Response.json({ error: upstreamErr }, { status: 502 });
+      throw new Error(`Apps Script returned HTTP ${upstream.status}: ${upstreamText.slice(0, 300)}`);
     }
 
-    if (
-      upstreamJson &&
-      (upstreamJson.status === "error" || upstreamJson.ok === false)
-    ) {
-      const upstreamErr =
-        String(upstreamJson.message ?? upstreamJson.error ?? "").trim() ||
-        "Google Apps Script rejected the RSVP update.";
-      return Response.json({ error: upstreamErr }, { status: 502 });
+    let result: Record<string, unknown> | null = null;
+    try {
+      result = JSON.parse(upstreamText) as Record<string, unknown> | null;
+    } catch {
+      // A plain-text reply such as "OK" counts as success
+    }
+    if (result?.status === "error" || result?.ok === false) {
+      throw new Error(`Apps Script rejected the RSVP: ${upstreamText.slice(0, 300)}`);
     }
 
-    return Response.json({ ok: true, mode: "remote", upstream: upstreamJson });
+    return Response.json({ ok: true, mode: "remote" });
   } catch (err) {
-    return Response.json(
-      {
-        error:
-          err instanceof Error ? err.message : "Failed to process RSVP.",
-      },
-      { status: 500 }
-    );
+    console.error("[rsvp] submission failed:", err);
+    return reject(SAVE_ERROR, 502);
   }
 }
-
