@@ -3,11 +3,7 @@
 import React from "react";
 import { replayRooftopDance } from "@/lib/arcade/dioramas";
 
-interface Stage5VenueProps {
-  onOpenMapModal?: () => void;
-}
-
-export default function Stage5Venue({ onOpenMapModal }: Stage5VenueProps) {
+export default function Stage5Venue() {
   return (
     <section className="open-air-stage" id="stage-5">
       <div className="hill-stage-split">
@@ -151,16 +147,9 @@ export default function Stage5Venue({ onOpenMapModal }: Stage5VenueProps) {
               <button
                 onClick={replayRooftopDance}
                 className="arcade-btn btn-red"
-                style={{ flex: 1 }}
+                style={{ width: "100%" }}
               >
                 💃 REPLAY ROOFTOP DANCE
-              </button>
-              <button
-                onClick={onOpenMapModal}
-                className="arcade-btn btn-gold"
-                style={{ flex: 1 }}
-              >
-                🗺️ TRAVEL GUIDE
               </button>
               <a
                 href="https://maps.google.com/?q=City+Hub+Baguio+City"

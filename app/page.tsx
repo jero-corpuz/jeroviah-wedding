@@ -288,7 +288,7 @@ export default function WeddingPage() {
           <Stage4Church />
 
           {/* STAGE 5 (05:15 PM BAGUIO GOLDEN HOUR): CITY HUB ROOFTOP RECEPTION */}
-          <Stage5Venue onOpenMapModal={() => setMapModalOpen(true)} />
+          <Stage5Venue />
 
           {/* STAGE 6 (07:30 PM): PRE-NUP GALLERY */}
           <Stage6Gallery
